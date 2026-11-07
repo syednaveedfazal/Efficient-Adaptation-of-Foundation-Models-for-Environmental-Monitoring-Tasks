@@ -17,6 +17,7 @@ from src.models.dinov2_fcn import DinoV2FCNSegmentor
 from src.models.prithvi_cls import PrithviClassifier
 from src.models.dinov2_cls import DinoV2Classifier
 from src.models.cnn import CNNClassifier
+from src.models.sata_topolora import PrithviFCNSataTopoLoRASegmentor
 
 MODEL_REGISTRY: dict = {
     "unet_scratch":        UNet,
@@ -53,6 +54,8 @@ MODEL_REGISTRY: dict = {
     "eurosat_dinov2_vpt":           DinoV2Classifier,
     # From-scratch CNN baseline (no foundation model)
     "eurosat_cnn_scratch":          CNNClassifier,
+    # Unified Multi-Merge SATA + TopoLoRA
+    "prithvi_fcn_sata_topolora":    PrithviFCNSataTopoLoRASegmentor,
 }
 
 

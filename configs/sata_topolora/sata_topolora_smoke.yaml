@@ -1,0 +1,38 @@
+seed: 42
+use_wandb: false
+wandb_project: burn-scar
+
+data:
+  raw_dir:     data/raw/hls_burn_scars       # training/ and validation/ live here
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_scenes.json
+  batch_size:  4                             # 512x512 ViT — safe for 16 GB VRAM
+  num_workers: 4                             # matches --cpus-per-task=4 in SLURM
+
+model:
+  name: prithvi_fcn_sata_topolora
+  params:
+    weights_path:        models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    num_classes:         2                   # 0 = not burned, 1 = burn scar
+    adaptation:          lora                # tells flops.py to use LoRA backward formula
+    keep_B:              256                 # 25% complex boundary tokens kept unmerged
+    merge_ratio:         4                   # 4:1 compression on 768 Set A tokens -> 192 merged tokens
+    start_block:         8                   # blocks 0-7 unmerged, blocks 8-23 multi-merged (449 FFN tokens)
+    lora_rank:           8
+    lora_alpha:          8
+    bottleneck_channels: 256
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]                 # burn scar ~8x rarer -> upweight
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:     2
+  patience:       10
+  checkpoint_dir: results/checkpoints/
+  precision:      16-mixed
