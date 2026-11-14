@@ -142,11 +142,20 @@ class SataMultiMergeBlock(nn.Module):
       6. Spatial unmerging / broadcast: restores all (1 + N) tokens in exact 32x32 grid positions.
       7. Residual connection & LayerScale: applied to the reconstructed sequence.
     """
-    def __init__(self, block: nn.Module, keep_B: int = 256, merge_ratio: int = 4):
+    def __init__(
+        self,
+        block: nn.Module,
+        keep_B: int = 256,
+        merge_ratio: int = 4,
+        scoring: str = "morans_i",
+    ):
         super().__init__()
+        if scoring not in ("morans_i", "random"):
+            raise ValueError(f"Unknown SATA scoring mode: {scoring!r}")
         self.block = block
         self.keep_B = keep_B
         self.merge_ratio = merge_ratio
+        self.scoring = scoring
 
     def __getattr__(self, name: str):
         try:
@@ -200,8 +209,12 @@ class SataMultiMergeBlock(nn.Module):
         h_spatial = h[:, 1:, :]
 
         with torch.no_grad():
-            A_bar = attn_weights[:, :, 1:, 1:].detach().mean(dim=1)  # (B, N_spatial, N_spatial)
-            s = compute_morans_i(A_bar, h_spatial.detach())          # (B, N_spatial)
+            if self.scoring == "morans_i":
+                A_bar = attn_weights[:, :, 1:, 1:].detach().mean(dim=1)  # (B, N_spatial, N_spatial)
+                s = compute_morans_i(A_bar, h_spatial.detach())          # (B, N_spatial)
+            else:
+                B_sz, N_spatial, _ = h_spatial.shape
+                s = torch.randn(B_sz, N_spatial, device=x.device, dtype=h_spatial.dtype)
 
         h_B, h_merged, idx_B, idx_anchor, idx_src, best_j = multi_partition_bipartite_merge(
             h_spatial=h_spatial,
@@ -304,6 +317,7 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         bottleneck_channels: int = 256,
         randomized: bool = False,
         adaptation: str = "lora",
+        scoring: str = "morans_i",
         **kwargs,
     ):
         super().__init__()
@@ -311,6 +325,7 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         self.merge_ratio = merge_ratio
         self.start_block = start_block
         self.adaptation = adaptation
+        self.scoring = scoring
 
         # ── 1. Load Prithvi backbone ──────────────────────────────────────
         prithvi_mod = _load_prithvi_mae_module()
@@ -363,6 +378,7 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
                 self.encoder.blocks[i],
                 keep_B      = self.keep_B,
                 merge_ratio = self.merge_ratio,
+                scoring     = self.scoring,
             )
 
         # ── 4. Spatial Conv Adapter (Depthwise 3x3 + Pointwise 1x1) ───────

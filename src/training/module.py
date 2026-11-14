@@ -7,11 +7,49 @@ nothing here needs to change.
 """
 
 import torch
+import torch.nn.functional as F
 import pytorch_lightning as pl
 
 from src.models.registry import build_model
 from src.training.losses import build_loss
 from src.evaluation.metrics import compute_metrics, classification_metrics  # lives in evaluation/
+
+
+def build_teacher(cfg: dict) -> torch.nn.Module:
+    """Load a frozen Prithvi LoRA teacher checkpoint for knowledge distillation."""
+    from src.models.prithvi_fcn import PrithviFCNSegmentor
+
+    params = cfg["model"]["params"]
+    ckpt_path = cfg.get("teacher_ckpt") or params.get("teacher_ckpt") or params.get("init_from")
+    if not ckpt_path:
+        raise ValueError("distill: true requires teacher_ckpt in config")
+
+    weights_path = cfg.get("teacher_weights_path") or params.get(
+        "weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt"
+    )
+    lora_rank = int(cfg.get("teacher_lora_rank", params.get("lora_rank", 8)))
+    lora_alpha = int(cfg.get("teacher_lora_alpha", params.get("lora_alpha", 8)))
+
+    teacher = PrithviFCNSegmentor(
+        weights_path=weights_path,
+        num_classes=params["num_classes"],
+        adaptation="lora",
+        lora_rank=lora_rank,
+        lora_alpha=lora_alpha,
+    )
+    sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
+    sd = {k[len("model."):]: v for k, v in sd.items() if k.startswith("model.")}
+    teacher.load_state_dict(sd, strict=True)
+    for prm in teacher.parameters():
+        prm.requires_grad = False
+    return teacher.eval()
+
+
+def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor):
+    """Run teacher forward pass and return (logits, spatial_features [B, 1024, 32, 32])."""
+    feats = teacher.encoder.forward_features(x)
+    spatial = teacher.encoder.prepare_features_for_image_model([feats[-1]])[0]
+    return teacher.decoder(spatial), spatial
 
 
 class SegmentationModule(pl.LightningModule):
@@ -20,7 +58,7 @@ class SegmentationModule(pl.LightningModule):
 
     Handles:
       - Model instantiation via registry
-      - Combined CE + Dice loss
+      - Combined CE + Dice loss (+ optional logit KL and spatial feature MSE KD)
       - mean_iou / burn_iou / bg_iou logging
       - AdamW + CosineAnnealing LR schedule
     """
@@ -36,13 +74,66 @@ class SegmentationModule(pl.LightningModule):
         # Loss — shared across all models
         self.criterion = build_loss(cfg["loss"])
 
+        # Optional knowledge distillation from a frozen Prithvi LoRA teacher.
+        # Stored inside a 1-tuple so PyTorch doesn't register teacher params/buffers
+        # as student parameters or duplicate them in student checkpoints/counts.
+        self._teacher_holder = None
+        self.distill = bool(cfg.get("distill", False))
+        if self.distill:
+            self.distill_T = float(cfg.get("distill_T", 2.0))
+            self.distill_weight = float(cfg.get("distill_weight", 1.0))
+            self.feat_distill = float(cfg.get("feat_distill", 0.0))
+            self._teacher_holder = (build_teacher(cfg),)
+
+    @property
+    def teacher(self):
+        return self._teacher_holder[0] if self._teacher_holder is not None else None
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.model(x)
+
+    def on_fit_start(self):
+        if self.teacher is not None:
+            self.teacher.to(self.device)
+            self.teacher.eval()
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if self.teacher is not None:
+            self.teacher.eval()  # Keep teacher BatchNorm/dropout frozen during student training
+        return self
+
+    def _distill_loss(self, imgs: torch.Tensor, logits: torch.Tensor) -> torch.Tensor:
+        teacher = self.teacher
+        if next(teacher.parameters()).device != imgs.device:
+            teacher.to(imgs.device)
+        teacher.eval()
+
+        with torch.no_grad():
+            t_logits, t_feats = teacher_forward(teacher, imgs)
+
+        T = self.distill_T
+        kl = F.kl_div(
+            F.log_softmax(logits.float() / T, dim=1),
+            F.softmax(t_logits.float() / T, dim=1),
+            reduction="none",
+        ).sum(dim=1).mean() * (T * T)
+        loss = self.distill_weight * kl
+        self.log("train/distill_kl", kl, on_step=False, on_epoch=True)
+
+        s_feats = getattr(self.model, "last_spatial_features", None)
+        if self.feat_distill > 0 and s_feats is not None:
+            mse = F.mse_loss(s_feats.float(), t_feats.float())
+            loss = loss + self.feat_distill * mse
+            self.log("train/feat_mse", mse, on_step=False, on_epoch=True)
+        return loss
 
     def _shared_step(self, batch: tuple, stage: str) -> torch.Tensor:
         imgs, masks = batch
         logits  = self(imgs)                                              # (B, C, H, W)
         loss    = self.criterion(logits, masks)
+        if self.teacher is not None and stage == "train":
+            loss = loss + self._distill_loss(imgs, logits)
         metrics = compute_metrics(logits, masks, self.cfg["model"]["params"]["num_classes"])
 
         on_step = (stage == "train")

@@ -53,3 +53,47 @@ The unified [`PrithviFCNSataTopoLoRASegmentor`](file:///home/s07akhan/EAFM/src/m
    - Because blocks `0–7` run standard fused SDPA without materializing explicit $(B, H, 1025, 1025)$ attention graphs for Moran's I extraction, peak training VRAM drops by **-3,945 MB (-25.9%)** compared to 24-block SATA-Merge (`11,281 MB` vs. `15,226 MB`).
 3. **Scaling to 25% Label Budget:**
    - At 25% labeled data (`135` scenes), **Multi-Merge SATA + TopoLoRA** reaches **0.6949 Burn IoU** (`0.8061` Dice, `0.9720` Pixel Accuracy), matching 2:1 SATA-Merge's pixel accuracy (`0.9719`) and staying within `0.92%` Burn IoU (`0.6949` vs. `0.7041`) while using **11.8% fewer trainable parameters**, **25.9% less VRAM**, and **51.54 fewer GFLOPs**.
+
+---
+
+## 4. Random-Merge Control, Distilled Baselines & Wall-Clock GPU Latency (`NVIDIA A40`, `r=8`)
+
+### 4.1 10% Budget Ablation & Lightweight/Distilled Students (`split_010pct.json`, `seed=42`)
+
+Uniform forward FLOPs (`2 × MAC`) were measured across CNNs and ViTs using `torch.utils.flop_counter.FlopCounterMode` on `NVIDIA A40` (note: legacy JSON metrics for ResNet-18 fell back to `727.96` in `flops.py` when `fvcore` was absent, and legacy UNet/Prithvi LoRA JSONs used `fvcore` MACs; the table below reports uniform `2 × MAC` GFLOPs from `results/sata_topolora/latency_benchmark.json`).
+
+| Model | Total Params | Uniform Fwd GFLOPs (`2×MAC`) | BS=1 Latency (`ms/img`) | BS=4 Latency (`ms/img`) | BS=4 Throughput (`img/s`) | Burn IoU ↑ | Mean IoU ↑ | Pixel Acc ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **ResNet-18 FCN (Scratch)** | 13.50M | **56.23** | **2.64 ms** | **2.00 ms** | **500.6** | 0.6365 | 0.7995 | 96.66% |
+| **ResNet-18 FCN (KD from LoRA r=8)** | 13.76M | 56.23 | 2.64 ms | 2.00 ms | 500.6 | 0.5990 | 0.7794 | 96.36% |
+| **UNet (Baseline, Scratch)** | 23.62M | 437.17 | 16.67 ms | 15.53 ms | 64.4 | 0.5996 | — | — |
+| **Prithvi-12L Distilled (Ours)** | 155.09M (-49.4%) | **369.23 (-49.4%)** | **6.57 ms** | **6.09 ms** | **164.3** | **0.6474** | **0.8055** | **96.74%** |
+| **Prithvi 24L (Merged Weights)** | 306.25M | 730.41 | 12.60 ms | 11.74 ms | 85.2 | **0.6727*** | **0.8177*** | 96.68%* |
+| **Prithvi LoRA r=8 (Unmerged)** | 309.39M | 736.86 | 26.22 ms | 21.26 ms | 47.0 | **0.6727** | **0.8177** | 96.68% |
+| **Prithvi 4:1 SATA + TopoLoRA (Moran's I)** | 308.74M | 583.05 (-20.9%) | 33.25 ms | 28.12 ms | 35.6 | 0.6538 | 0.8095 | **96.86%** |
+| **Prithvi 4:1 SATA + TopoLoRA (Random Ctrl)** | 308.74M | 583.05 (-20.9%) | ~33 ms | ~28 ms | ~35.6 | 0.6521 | 0.8085 | 96.84% |
+
+*\*`Prithvi 24L (Merged)` represents the mathematically equivalent deployment form of `Prithvi LoRA r=8` once LoRA adapters are folded into base linear weights.*
+
+### 4.2 Why Does `-20.9%` FLOPs Not Yield Wall-Clock Speedup in SATA + TopoLoRA?
+
+Stage-level CUDA event profiling in `results/sata_topolora/latency_benchmark.json` across blocks `8–23` (`FP16 AMP` on `NVIDIA A40`) isolates the exact bottleneck:
+
+| Component (`Blocks 8–23`) | Prithvi 24L (Merged) `BS=1 / BS=4` | Prithvi LoRA r=8 (Unmerged) `BS=1 / BS=4` | Prithvi 4:1 SATA + TopoLoRA `BS=1 / BS=4` |
+| :--- | :---: | :---: | :---: |
+| **Self-Attention (`late_attn`)** | 3.25 ms / 10.35 ms | 6.56 ms / 19.40 ms | **15.80 ms / 60.53 ms** (loses FlashAttention SDPA) |
+| **Moran's I Scoring** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 1.04 ms / 2.20 ms |
+| **Bipartite 4:1 Merge** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 2.30 ms / 5.60 ms |
+| **FFN / MLP (`late_mlp`)** | 3.51 ms / 14.01 ms | 9.31 ms / 30.42 ms | **5.18 ms / 14.29 ms** (**-44.3% / -53.0%** vs LoRA) |
+| **Unmerge + Residual** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 0.78 ms / 3.20 ms |
+
+### 4.3 Core Conclusions for Presentation
+
+1. **Random-Merge Control:** Replacing Local Moran's I with Gaussian noise yields `0.6521` Burn IoU vs. `0.6538` with Moran's I (`-0.0017`), showing `4:1` merging + `SpatialConvAdapter` drives most of the spatial compression tolerance.
+2. **FLOPs vs. Wall-Clock Gap:** Although 4:1 merging cuts late-block FFN time by **44–53%**, extracting explicit `(B, 16, 1025, 1025)` attention maps for Moran's I disables PyTorch's fused FlashAttention SDPA (`3.25 ms -> 15.80 ms` at `BS=1`), plus `4.12 ms` (`BS=1`) / `10.99 ms` (`BS=4`) of routing scatter/gather overhead — making SATA + TopoLoRA `1.27×` slower than unmerged LoRA and `2.64×` slower than merged 24L ViT.
+3. **Depth Distillation Delivers True Inference Speedup (`Prithvi-12L Distilled`):** Keeping fused FlashAttention intact and pruning depth 24 -> 12 blocks via KL + feature MSE distillation from the `Prithvi LoRA r=8` teacher achieves **0.6474 Burn IoU** (`96.74%` pixel accuracy) — outperforming `ResNet-18` (`0.6365`), `ResNet-18 KD` (`0.5990`), and `UNet` (`0.5996`) — while running at **`6.57 ms/img`** (`1.92×` faster than `Prithvi 24L Merged`, **`3.99×` faster** than `Prithvi LoRA r=8`, and **`2.54×` faster** than `UNet`).
+4. **Presentation Figures Generated:**
+   - `results/plots/slide2_pixel_accuracy_map.png` (Scene 29 pixel-level `TP`/`FP`/`FN`/`TN` comparison across ResNet-18, Prithvi-12L Distilled, Prithvi LoRA r=8, and 4:1 SATA + TopoLoRA)
+   - `results/plots/slide4_patch_morans_i_visualization.png` (Scene 29 $32\times 32$ patch grid, Block 8 Local Moran's I heatmap, and Set B vs Set A routing overlay)
+
+

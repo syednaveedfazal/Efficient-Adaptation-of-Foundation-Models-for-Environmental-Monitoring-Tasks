@@ -223,3 +223,39 @@ def test_sata_topolora_analytical_gflops():
     assert abs(fwd_gflops - 573.3411) < 1e-3, f"Expected 573.3411 fwd GFLOPs, got {fwd_gflops}"
     assert abs(bwd_gflops - 578.9411) < 1e-3, f"Expected 578.9411 bwd GFLOPs, got {bwd_gflops}"
 
+
+def test_sata_topolora_random_scoring_mode():
+    """Verify scoring='random' preserves 449-token MLP budget, gradients, and validates scoring mode."""
+    with pytest.raises(ValueError):
+        PrithviFCNSataTopoLoRASegmentor(weights_path="", scoring="invalid_mode", randomized=True)
+
+    model = PrithviFCNSataTopoLoRASegmentor(
+        weights_path="",
+        num_classes=2,
+        keep_B=256,
+        merge_ratio=4,
+        start_block=8,
+        lora_rank=8,
+        lora_alpha=8,
+        bottleneck_channels=256,
+        scoring="random",
+        randomized=True,
+    )
+    assert model.encoder.blocks[8].scoring == "random"
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    assert trainable == 4_856_067
+
+    mlp_input_shapes = []
+    handle = model.encoder.blocks[8].block.mlp.register_forward_pre_hook(
+        lambda mod, args: mlp_input_shapes.append(args[0].shape)
+    )
+    x = torch.randn(1, 6, 512, 512)
+    out = model(x)
+    handle.remove()
+
+    assert out.shape == (1, 2, 512, 512)
+    assert mlp_input_shapes == [(1, 449, 1024)]
+    out.sum().backward()
+    assert model.encoder.blocks[8].block.mlp.fc2.lora_B.default.weight.grad is not None
+
+
