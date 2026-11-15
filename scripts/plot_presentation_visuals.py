@@ -28,6 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
+import rasterio
 import torch
 
 import src.models.sata_topolora as sata_mod
@@ -114,18 +115,33 @@ def make_pixel_accuracy_overlay(bg_rgb: np.ndarray, pred: np.ndarray, mask: np.n
     return np.clip(out, 0.0, 1.0)
 
 
+def is_full_swath(scene_path: Path, mask_path: Path, max_nodata_frac: float = 0.02) -> bool:
+    """Return True if a tile has negligible no-data / partial-swath margin pixels."""
+    with rasterio.open(mask_path) as m_src:
+        raw_mask = m_src.read(1)
+    if float((raw_mask == -1).mean()) > max_nodata_frac:
+        return False
+    with rasterio.open(scene_path) as s_src:
+        raw_scene = s_src.read()
+    return float((raw_scene <= 0).all(axis=0).mean()) <= max_nodata_frac
+
+
 def select_best_scene(
     dataset: BurnScarDataset,
     models: Dict[str, torch.nn.Module],
     device: torch.device,
     target_iou: float = 0.673,
 ) -> int:
-    """Select a harder, representative validation scene with Burn IoU near the dataset average (~0.67)."""
+    """Select a harder, full-swath validation scene with Burn IoU near the dataset average (~0.67)."""
     strict_best_idx, strict_best_score = None, -1e9
     fallback_idx, fallback_score = 0, -1e9
 
     with torch.no_grad():
         for idx in range(len(dataset)):
+            scene_path, mask_path = dataset.samples[idx]
+            if not is_full_swath(scene_path, mask_path):
+                continue
+
             img, mask = dataset[idx]
             mask_np = mask.numpy()
             burn_frac = float((mask_np == 1).mean())
