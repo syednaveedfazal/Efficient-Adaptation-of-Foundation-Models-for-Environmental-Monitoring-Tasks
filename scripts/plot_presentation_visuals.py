@@ -27,6 +27,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 import rasterio
 import torch
@@ -180,8 +181,8 @@ def plot_slide2_pixel_accuracy(
     pred_np: np.ndarray,
     out_path: Path,
 ):
-    """Plot compact 2-panel Slide 2 figure: Input+GT Contour | Pixel Accuracy/Error Map (TP/FP/FN/TN)."""
-    fig, axes = plt.subplots(1, 2, figsize=(8.2, 4.6), dpi=300)
+    """Plot compact 2-panel Slide 2 figure: Input+GT Contour | Pixel Accuracy/Error Map, each with its own 2x2 legend below."""
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 5.1), dpi=300, gridspec_kw={"wspace": 0.08})
 
     axes[0].imshow(scene_rgb)
     axes[0].contour(mask_np, levels=[0.5], colors=["#ffeb3b"], linewidths=1.4)
@@ -202,23 +203,43 @@ def plot_slide2_pixel_accuracy(
     )
     axes[1].axis("off")
 
-    legend_handles = [
+    hls_legend_handles = [
+        mpatches.Patch(color=(0.55, 0.08, 0.18), label="Burn Scar (High SWIR2)"),
+        mpatches.Patch(color=(0.14, 0.74, 0.18), label="Healthy Veg (High NIR)"),
+        mpatches.Patch(color=(0.70, 0.45, 0.66), label="Bare Soil / Light Burn"),
+        Line2D([0], [0], color="#ffeb3b", lw=2.2, label="GT Burn Boundary"),
+    ]
+    axes[0].legend(
+        handles=hls_legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.025),
+        ncol=2,
+        frameon=True,
+        fontsize=8.3,
+        columnspacing=1.0,
+        handlelength=1.4,
+    )
+
+    acc_legend_handles = [
         mpatches.Patch(color=(0.13, 0.78, 0.35), label="TP: Correct Burn Scar"),
         mpatches.Patch(color=(0.98, 0.65, 0.12), label="FP: False Alarm (Unburned)"),
         mpatches.Patch(color=(0.92, 0.20, 0.22), label="FN: Missed Burn (Error)"),
         mpatches.Patch(color=(0.35, 0.35, 0.35), label="TN: Correct Background"),
     ]
-    fig.legend(
-        handles=legend_handles,
-        loc="lower center",
+    axes[1].legend(
+        handles=acc_legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.025),
         ncol=2,
         frameon=True,
-        fontsize=9.5,
-        bbox_to_anchor=(0.5, 0.01),
+        fontsize=8.3,
+        columnspacing=1.0,
+        handlelength=1.4,
     )
-    plt.tight_layout(rect=[0, 0.12, 1, 1])
+
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.88, bottom=0.17, wspace=0.08)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.12)
     plt.close(fig)
     print(f"Saved Slide 2 pixel accuracy map to {out_path}")
 
