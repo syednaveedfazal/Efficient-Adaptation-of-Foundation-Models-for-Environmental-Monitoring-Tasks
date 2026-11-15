@@ -1,12 +1,10 @@
 """
 scripts/plot_latency_iou_dotplot.py — Generate clean 4-model PPT dot plot (Latency vs. Burn IoU).
 
-Reads measured NVIDIA A40 FP16 BS=4 wall-clock latency from
-results/sata_topolora/latency_benchmark.json and plots the 4 core models:
-  - ResNet-18 FCN (Scratch)
-  - Prithvi-12L Distilled
-  - Prithvi LoRA r=8 (Unmerged)
-  - Prithvi 4:1 SATA + TopoLoRA
+Reads measured NVIDIA A40 BS=4 wall-clock latency from
+results/sata_topolora/latency_benchmark.json and plots the 4 core models
+with uniform circular markers, top-right model legend, and concise numeric
+labels directly beside each dot.
 """
 
 import json
@@ -28,52 +26,40 @@ MODELS = [
         "label": "ResNet-18 FCN (Scratch)",
         "burn_iou": 0.6365,
         "color": "#4c78a8",
-        "marker": "o",
-        "size": 170,
-        "dx": 0.9,
-        "dy": -0.0025,
+        "dx": 0.7,
+        "dy": -0.0018,
         "ha": "left",
         "va": "top",
-        "note": None,
     },
     {
         "key": "prithvi_fcn_distill_12l",
         "label": "Prithvi-12L Distilled",
         "burn_iou": 0.6474,
         "color": "#0f9d58",
-        "marker": "*",
-        "size": 360,
-        "dx": 1.2,
-        "dy": -0.0035,
+        "dx": 0.8,
+        "dy": -0.0022,
         "ha": "left",
         "va": "top",
-        "note": "3.49× faster vs. LoRA",
     },
     {
         "key": "prithvi_fcn_lora_r8",
         "label": "Prithvi LoRA r=8 (Unmerged)",
         "burn_iou": 0.6727,
         "color": "#1d3557",
-        "marker": "s",
-        "size": 165,
-        "dx": -1.1,
-        "dy": 0.0015,
+        "dx": -0.8,
+        "dy": 0.0014,
         "ha": "right",
         "va": "bottom",
-        "note": None,
     },
     {
         "key": "prithvi_fcn_sata_topolora",
         "label": "Prithvi 4:1 SATA + TopoLoRA",
         "burn_iou": 0.6538,
         "color": "#e05a47",
-        "marker": "D",
-        "size": 155,
         "dx": -0.8,
-        "dy": -0.0040,
+        "dy": -0.0018,
         "ha": "right",
         "va": "top",
-        "note": "-20.9% GFLOPs (no SDPA + gather)",
     },
 ]
 
@@ -85,65 +71,46 @@ def main():
     pts = []
     for m in MODELS:
         bs4 = bench[m["key"]]["latency"]["bs_4"]
-        ms = float(bs4["ms_per_image"])
-        ips = float(bs4["throughput_imgs_per_s"])
-        pts.append({**m, "ms": ms, "ips": ips})
+        pts.append({**m, "ms": float(bs4["ms_per_image"])})
 
     fig, ax = plt.subplots(figsize=(10.2, 5.4), dpi=300)
     fig.patch.set_facecolor("#ffffff")
     ax.set_facecolor("#ffffff")
 
-    # Pareto frontier through the 3 Pareto-optimal models
+    # Subtle dashed Pareto frontier through the 3 Pareto-optimal models (not in legend)
     pareto = [pts[0], pts[1], pts[2]]
     ax.plot(
         [p["ms"] for p in pareto],
         [p["burn_iou"] for p in pareto],
         linestyle="--",
-        linewidth=1.6,
-        color="#8d99ae",
+        linewidth=1.5,
+        color="#9aa5b1",
         alpha=0.75,
         zorder=1,
-        label="Latency-Accuracy Pareto Frontier",
+        label="_nolegend_",
     )
 
     for p in pts:
         ax.scatter(
             p["ms"],
             p["burn_iou"],
-            s=p["size"],
+            s=200,
             c=p["color"],
-            marker=p["marker"],
+            marker="o",
             edgecolors="#1b1b1b",
             linewidths=1.2,
             zorder=4,
+            label=p["label"],
         )
-        lines = [p["label"], f"{p['ms']:.2f} ms/img | IoU: {p['burn_iou']:.4f}"]
-        if p["note"]:
-            lines.append(p["note"])
-        txt = "\n".join(lines)
-        ax.annotate(
-            txt,
-            xy=(p["ms"], p["burn_iou"]),
-            xytext=(p["ms"] + p["dx"], p["burn_iou"] + p["dy"]),
+        ax.text(
+            p["ms"] + p["dx"],
+            p["burn_iou"] + p["dy"],
+            f"{p['ms']:.2f} ms | {p['burn_iou']:.4f}",
             ha=p["ha"],
             va=p["va"],
-            fontsize=9.8,
-            fontweight="bold" if p["key"] == "prithvi_fcn_distill_12l" else "normal",
-            color="#111111",
-            bbox=dict(
-                boxstyle="round,pad=0.35",
-                facecolor="#eefaf3" if p["key"] == "prithvi_fcn_distill_12l" else "#f8f9fa",
-                edgecolor=p["color"],
-                linewidth=1.3 if p["key"] == "prithvi_fcn_distill_12l" else 0.9,
-                alpha=0.95,
-            ),
-            arrowprops=dict(
-                arrowstyle="-",
-                color=p["color"],
-                linewidth=1.1,
-                shrinkA=4,
-                shrinkB=6,
-            ),
+            fontsize=10.0,
+            fontweight="semibold",
+            color="#1b1b1b",
             zorder=5,
         )
 
@@ -160,9 +127,21 @@ def main():
         bbox=dict(boxstyle="round,pad=0.35", facecolor="#e6f4ea", edgecolor="#0f9d58", alpha=0.9),
     )
 
-    ax.set_xlim(-0.5, 31.5)
-    ax.set_ylim(0.624, 0.683)
-    ax.set_xlabel("Inference Latency per Image (ms/img, BS=4 on NVIDIA A40, FP16 AMP)", fontsize=11.5, fontweight="bold", labelpad=8)
+    ax.legend(
+        loc="upper right",
+        frameon=True,
+        facecolor="#ffffff",
+        edgecolor="#ced4da",
+        framealpha=0.96,
+        fontsize=9.8,
+        markerscale=0.85,
+        borderpad=0.6,
+        labelspacing=0.55,
+    )
+
+    ax.set_xlim(-0.5, 33.5)
+    ax.set_ylim(0.625, 0.686)
+    ax.set_xlabel("Inference Latency per Image (ms/img, BS=4 on NVIDIA A40)", fontsize=11.5, fontweight="bold", labelpad=8)
     ax.set_ylabel("Validation Burn IoU (10% Split)", fontsize=11.5, fontweight="bold", labelpad=8)
     ax.set_title(
         "Inference Latency vs. Burn IoU Trade-off (HLS Burn Scars, 10% Label Budget)",
@@ -180,7 +159,7 @@ def main():
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT_PATH, dpi=300, bbox_inches="tight")
     plt.close(fig)
-    print(f"Saved 4-model dot plot to {OUT_PATH}")
+    print(f"Saved updated 4-model dot plot to {OUT_PATH}")
 
 
 if __name__ == "__main__":
