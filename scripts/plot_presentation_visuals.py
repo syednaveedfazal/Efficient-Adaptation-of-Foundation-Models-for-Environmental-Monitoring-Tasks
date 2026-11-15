@@ -118,15 +118,18 @@ def select_best_scene(
     dataset: BurnScarDataset,
     models: Dict[str, torch.nn.Module],
     device: torch.device,
+    target_iou: float = 0.673,
 ) -> int:
-    """Select an informative validation scene with mixed burn boundaries & strong ViT > CNN gain."""
-    best_idx, best_score = 0, -1e9
+    """Select a harder, representative validation scene with Burn IoU near the dataset average (~0.67)."""
+    strict_best_idx, strict_best_score = None, -1e9
+    fallback_idx, fallback_score = 0, -1e9
+
     with torch.no_grad():
         for idx in range(len(dataset)):
             img, mask = dataset[idx]
             mask_np = mask.numpy()
             burn_frac = float((mask_np == 1).mean())
-            if not (0.10 <= burn_frac <= 0.42):
+            if not (0.12 <= burn_frac <= 0.38):
                 continue
 
             x = img.unsqueeze(0).to(device)
@@ -136,43 +139,52 @@ def select_best_scene(
                 iou, _ = compute_scene_metrics(pred, mask_np)
                 ious[name] = iou
 
-            vit_score = min(ious.get("prithvi_lora", 0.0), ious.get("sata_topolora", 0.0))
-            cnn_gap = vit_score - ious.get("resnet18_scratch", vit_score)
-            score = vit_score + 0.6 * cnn_gap
-            if score > best_score:
-                best_score = score
-                best_idx = idx
-    return best_idx
+            lora_iou = ious.get("prithvi_lora", ious.get("sata_topolora", 0.0))
+            sata_iou = ious.get("sata_topolora", lora_iou)
+            cnn_gap = lora_iou - ious.get("resnet18_scratch", lora_iou)
+
+            # Prefer scenes close to table-average IoU (~0.67) where ViT clearly beats scratch CNN
+            score = -abs(lora_iou - target_iou) + 0.35 * min(cnn_gap, 0.25)
+            if score > fallback_score:
+                fallback_score = score
+                fallback_idx = idx
+
+            if 0.60 <= lora_iou <= 0.75 and sata_iou >= 0.58 and cnn_gap >= 0.04:
+                if score > strict_best_score:
+                    strict_best_score = score
+                    strict_best_idx = idx
+
+    return strict_best_idx if strict_best_idx is not None else fallback_idx
 
 
 def plot_slide2_pixel_accuracy(
     scene_rgb: np.ndarray,
     mask_np: np.ndarray,
-    preds: List[Tuple[str, np.ndarray]],
+    model_label: str,
+    pred_np: np.ndarray,
     out_path: Path,
 ):
-    """Plot False-Color | Ground Truth | Pixel-Level Error Maps across models."""
-    ncols = 2 + len(preds)
-    fig, axes = plt.subplots(1, ncols, figsize=(3.8 * ncols, 4.3), dpi=300)
+    """Plot compact 2-panel Slide 2 figure: Input+GT Contour | Pixel Accuracy/Error Map (TP/FP/FN/TN)."""
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 4.6), dpi=300)
 
     axes[0].imshow(scene_rgb)
-    axes[0].set_title("HLS False-Color Input\n(SWIR2 / NIR / Red)", fontsize=10.5, fontweight="bold")
+    axes[0].contour(mask_np, levels=[0.5], colors=["#ffeb3b"], linewidths=1.4)
+    axes[0].set_title(
+        f"HLS Input + Ground Truth (Yellow)\nBurn Area: {100.0 * (mask_np == 1).mean():.1f}%",
+        fontsize=11,
+        fontweight="bold",
+    )
     axes[0].axis("off")
 
-    gt_overlay = scene_rgb * 0.45
-    burn_px = mask_np == 1
-    gt_overlay[burn_px] = 0.25 * scene_rgb[burn_px] + 0.75 * np.array([0.95, 0.25, 0.25])
-    axes[1].imshow(np.clip(gt_overlay, 0.0, 1.0))
-    axes[1].set_title(f"Ground Truth Mask\n(Burn Area: {100.0 * burn_px.mean():.1f}%)", fontsize=10.5, fontweight="bold")
+    iou, acc = compute_scene_metrics(pred_np, mask_np)
+    overlay = make_pixel_accuracy_overlay(scene_rgb, pred_np, mask_np)
+    axes[1].imshow(overlay)
+    axes[1].set_title(
+        f"Pixel Accuracy Map ({model_label})\nBurn IoU: {iou:.3f} | Pix Acc: {acc:.1f}%",
+        fontsize=11,
+        fontweight="bold",
+    )
     axes[1].axis("off")
-
-    for i, (label, pred_np) in enumerate(preds):
-        ax = axes[2 + i]
-        iou, acc = compute_scene_metrics(pred_np, mask_np)
-        overlay = make_pixel_accuracy_overlay(scene_rgb, pred_np, mask_np)
-        ax.imshow(overlay)
-        ax.set_title(f"{label}\nBurn IoU: {iou:.3f} | Pix Acc: {acc:.1f}%", fontsize=10.5, fontweight="bold")
-        ax.axis("off")
 
     legend_handles = [
         mpatches.Patch(color=(0.13, 0.78, 0.35), label="TP: Correct Burn Scar"),
@@ -183,12 +195,12 @@ def plot_slide2_pixel_accuracy(
     fig.legend(
         handles=legend_handles,
         loc="lower center",
-        ncol=4,
+        ncol=2,
         frameon=True,
         fontsize=9.5,
-        bbox_to_anchor=(0.5, 0.02),
+        bbox_to_anchor=(0.5, 0.01),
     )
-    plt.tight_layout(rect=[0, 0.08, 1, 1])
+    plt.tight_layout(rect=[0, 0.12, 1, 1])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -384,18 +396,25 @@ def main():
     mask_np = mask_tensor.numpy()
     scene_rgb = denorm_false_color(img_tensor, stats_path)
 
-    preds = []
+    preds_by_key = {}
     with torch.no_grad():
         x = img_tensor.unsqueeze(0).to(device)
         for key, label in ordered_panels:
             pred_np = loaded_models[key](x).argmax(dim=1).squeeze(0).cpu().numpy()
-            preds.append((label, pred_np))
+            iou, acc = compute_scene_metrics(pred_np, mask_np)
+            print(f"  [{label:26s}] Burn IoU={iou:.4f} | Pix Acc={acc:.2f}%")
+            preds_by_key[key] = (label, pred_np)
+
+    # Slide 2 Option 1: compact 2-panel (HLS Input + GT Contour | Prithvi LoRA r=8 Pixel Accuracy Map)
+    slide2_key = "prithvi_lora" if "prithvi_lora" in preds_by_key else next(iter(preds_by_key))
+    slide2_label, slide2_pred = preds_by_key[slide2_key]
 
     out_dir = Path(args.out_dir)
     plot_slide2_pixel_accuracy(
         scene_rgb=scene_rgb,
         mask_np=mask_np,
-        preds=preds,
+        model_label=slide2_label,
+        pred_np=slide2_pred,
         out_path=out_dir / "slide2_pixel_accuracy_map.png",
     )
 
