@@ -1,10 +1,11 @@
 """
-scripts/plot_slide4_tome_burnscar.py — Clean ToMe-style 2-panel patch-merging visual on HLS scene 155.
+scripts/plot_slide4_tome_burnscar.py — Clean ToMe-style 3-panel patch-merging visual on HLS scene 155.
 
-Generates a 20x20 cropped (320x320 px, 16x16 px true ViT patches) comparison centered
-on the burn scar in validation scene index=155:
-  Left panel : Process All Patches (400 individual 1x1 patch tokens)
-  Right panel: Merge Uniform Background (~4:1 contiguous cosine merging) + Process Burn Scar Individually
+Generates a full-tile 16x16 (32x32 px macro-patches, 256 tokens total) comparison on
+validation scene index=155:
+  Panel 1: Raw HLS False-Color Input + Ground Truth Contour (Yellow)
+  Panel 2: Process All Patches (256 individual 1x1 tokens)
+  Panel 3: Merge Uniform Background (~4:1 contiguous cosine merging) + Process Burn Scar Individually
 """
 
 from pathlib import Path
@@ -19,6 +20,7 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
+from matplotlib.lines import Line2D
 
 from scripts.plot_presentation_visuals import denorm_false_color
 from src.datasets.burn_scar import BurnScarDataset
@@ -117,8 +119,8 @@ def render_tome_grid(
         mask = cluster_id == cid
         filled[mask] = patch_rgb[mask].mean(axis=0)
 
-    # Upsample cleanly by 16x using nearest-neighbor so each patch is crisp
-    scale = 16
+    # Upsample cleanly to 512x512 display resolution using nearest-neighbor so each patch is crisp
+    scale = 32
     img_up = np.repeat(np.repeat(filled, scale, axis=0), scale, axis=1)
     ax.imshow(img_up, extent=(0, W, H, 0), interpolation="nearest")
 
@@ -192,62 +194,72 @@ def main():
     mask_np = mask_tensor.numpy()                           # (512, 512)
     raw_feats = img_tensor.numpy().transpose(1, 2, 0)       # (512, 512, 6)
 
-    # Patchify at true Prithvi 16x16 px patch size -> (32, 32)
-    patch_rgb_32 = scene_rgb.reshape(32, 16, 32, 16, 3).mean(axis=(1, 3))
-    patch_feat_32 = raw_feats.reshape(32, 16, 32, 16, 6).mean(axis=(1, 3))
-    patch_scar_32 = (mask_np.reshape(32, 16, 32, 16) == 1).any(axis=(1, 3))
+    # Full-tile 16x16 patch grid (each patch = 32x32 px -> 256 tokens total)
+    N = 16
+    P = 512 // N
+    patch_rgb = scene_rgb.reshape(N, P, N, P, 3).mean(axis=(1, 3))
+    patch_feat = raw_feats.reshape(N, P, N, P, 6).mean(axis=(1, 3))
+    is_scar = (mask_np.reshape(N, P, N, P) == 1).any(axis=(1, 3))
 
-    # 20x20 crop framing the entire burn scar (bbox rows 6..25, cols 7..25)
-    r0, c0, N = 6, 6, 20
-    patch_rgb = patch_rgb_32[r0:r0 + N, c0:c0 + N]
-    patch_feat = patch_feat_32[r0:r0 + N, c0:c0 + N]
-    is_scar = patch_scar_32[r0:r0 + N, c0:c0 + N]
-
-    # Panel 1: every patch is its own cluster (400 tokens)
+    # Panel 2: every patch is its own cluster (256 tokens)
     all_ids = np.arange(N * N, dtype=np.int32).reshape(N, N)
     n_scar = int(is_scar.sum())
     n_all = N * N
 
-    # Panel 2: contiguous ~4:1 merge on uniform background, individual tokens on burn scar
+    # Panel 3: contiguous ~4:1 merge on uniform background, individual tokens on burn scar
     merged_ids = merge_background_contiguous(patch_feat, is_scar, max_size=4)
     n_total_merged = len(np.unique(merged_ids))
     n_bg_merged = n_total_merged - n_scar
 
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.2), dpi=300, gridspec_kw={"wspace": 0.10})
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.9), dpi=300, gridspec_kw={"wspace": 0.08})
     fig.patch.set_facecolor("#ffffff")
 
-    render_tome_grid(axes[0], patch_rgb, all_ids, is_scar)
+    # Panel 1: Raw HLS Input + GT contour
+    axes[0].imshow(scene_rgb)
+    axes[0].contour(mask_np, levels=[0.5], colors=["#ffeb3b"], linewidths=1.5)
     axes[0].set_title(
-        f"1. Process All Patches\n{n_all} Tokens ({n_scar} Burn Scar + {n_all - n_scar} Background)",
-        fontsize=11.5,
+        f"1. HLS Input + Ground Truth\n512×512 Tile ({100.0 * (mask_np == 1).mean():.1f}% Burned)",
+        fontsize=11.0,
+        fontweight="bold",
+        pad=10,
+    )
+    axes[0].axis("off")
+
+    # Panel 2: All 256 patches processed individually
+    render_tome_grid(axes[1], patch_rgb, all_ids, is_scar)
+    axes[1].set_title(
+        f"2. Process All Patches (16×16)\n{n_all} Tokens ({n_scar} Scar + {n_all - n_scar} Background)",
+        fontsize=11.0,
         fontweight="bold",
         pad=10,
     )
 
-    render_tome_grid(axes[1], patch_rgb, merged_ids, is_scar)
-    axes[1].set_title(
-        f"2. Merge Background, Keep Scar Fine\n{n_total_merged} Tokens ({n_scar} 1×1 Scar + {n_bg_merged} Merged Bg)",
-        fontsize=11.5,
+    # Panel 3: Merged uniform background + individual burn-scar patches
+    render_tome_grid(axes[2], patch_rgb, merged_ids, is_scar)
+    axes[2].set_title(
+        f"3. Merge Background, Keep Scar Fine\n{n_total_merged} Tokens ({n_scar} 1×1 Scar + {n_bg_merged} Merged Bg)",
+        fontsize=11.0,
         fontweight="bold",
         pad=10,
     )
 
     legend_handles = [
+        Line2D([0], [0], color="#ffeb3b", lw=2.2, label="GT Burn Boundary (Panel 1)"),
         mpatches.Patch(facecolor="none", edgecolor="#ff3b30", linewidth=2.0, label="Burn-Scar Patch (Kept 1×1 Individual Token)"),
-        mpatches.Patch(facecolor="none", edgecolor="#0077b6", linewidth=2.0, label="Background Region (1×1 Left → Merged Shared Right)"),
+        mpatches.Patch(facecolor="none", edgecolor="#0077b6", linewidth=2.0, label="Background Region (1×1 Mid → Merged Right)"),
     ]
     fig.legend(
         handles=legend_handles,
         loc="lower center",
-        ncol=2,
+        ncol=3,
         frameon=True,
         facecolor="#f8f9fa",
         edgecolor="#ced4da",
-        fontsize=9.8,
+        fontsize=9.5,
         bbox_to_anchor=(0.5, 0.02),
     )
 
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.86, bottom=0.14, wspace=0.10)
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.85, bottom=0.14, wspace=0.08)
     out_path = ROOT / "results" / "plots" / "slide4_tome_patch_merging.png"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.12)
