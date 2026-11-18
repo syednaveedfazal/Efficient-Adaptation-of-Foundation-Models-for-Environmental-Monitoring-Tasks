@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parent.parent
 BENCH_JSON = ROOT / "results" / "sata_topolora" / "latency_benchmark.json"
 OUT_PATH = ROOT / "results" / "plots" / "slide_latency_vs_iou_dotplot.png"
+OUT_PATH_NO_12L = ROOT / "results" / "plots" / "slide_latency_vs_iou_dotplot_no12l.png"
 
 # Verified 10% label-budget (seed=42) Burn IoU & benchmark keys
 MODELS = [
@@ -64,12 +65,10 @@ MODELS = [
 ]
 
 
-def main():
-    with open(BENCH_JSON) as f:
-        bench = json.load(f)["models"]
-
+def render_dotplot(bench: dict, models: list, pareto_keys: list, out_path: Path):
+    """Render clean circle dot plot for the specified models and save to `out_path`."""
     pts = []
-    for m in MODELS:
+    for m in models:
         bs4 = bench[m["key"]]["latency"]["bs_4"]
         pts.append({**m, "ms": float(bs4["ms_per_image"])})
 
@@ -77,8 +76,9 @@ def main():
     fig.patch.set_facecolor("#ffffff")
     ax.set_facecolor("#ffffff")
 
-    # Subtle dashed Pareto frontier through the 3 Pareto-optimal models (not in legend)
-    pareto = [pts[0], pts[1], pts[2]]
+    # Subtle dashed Pareto frontier through the non-dominated models (not in legend)
+    pts_by_key = {p["key"]: p for p in pts}
+    pareto = [pts_by_key[k] for k in pareto_keys if k in pts_by_key]
     ax.plot(
         [p["ms"] for p in pareto],
         [p["burn_iou"] for p in pareto],
@@ -109,7 +109,7 @@ def main():
             ha=p["ha"],
             va=p["va"],
             fontsize=10.0,
-            fontweight="semibold",
+            fontweight="bold",
             color="#1b1b1b",
             zorder=5,
         )
@@ -156,10 +156,28 @@ def main():
     ax.tick_params(labelsize=10.5)
 
     plt.tight_layout()
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT_PATH, dpi=300, bbox_inches="tight")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
-    print(f"Saved updated 4-model dot plot to {OUT_PATH}")
+    print(f"Saved dot plot to {out_path}")
+
+
+def main():
+    with open(BENCH_JSON) as f:
+        bench = json.load(f)["models"]
+
+    render_dotplot(
+        bench=bench,
+        models=MODELS,
+        pareto_keys=["resnet18_fcn", "prithvi_fcn_distill_12l", "prithvi_fcn_lora_r8"],
+        out_path=OUT_PATH,
+    )
+    render_dotplot(
+        bench=bench,
+        models=[m for m in MODELS if m["key"] != "prithvi_fcn_distill_12l"],
+        pareto_keys=["resnet18_fcn", "prithvi_fcn_lora_r8"],
+        out_path=OUT_PATH_NO_12L,
+    )
 
 
 if __name__ == "__main__":
