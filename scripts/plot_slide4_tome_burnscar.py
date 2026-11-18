@@ -237,7 +237,7 @@ def main():
     # Panel 3: Merged uniform background + individual burn-scar patches
     render_tome_grid(axes[2], patch_rgb, merged_ids, is_scar)
     axes[2].set_title(
-        f"3. Merge Background, Keep Scar Fine\n{n_total_merged} Tokens ({n_scar} 1×1 Scar + {n_bg_merged} Merged Bg)",
+        f"3. Merge Background, Keep Scar Fine\n{n_total_merged} Tokens ({n_scar} Scar + {n_bg_merged} Merged Bg)",
         fontsize=11.0,
         fontweight="bold",
         pad=10,
