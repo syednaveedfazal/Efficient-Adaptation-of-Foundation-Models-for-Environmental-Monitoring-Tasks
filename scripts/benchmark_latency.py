@@ -65,8 +65,8 @@ def build_benchmark_models():
             ),
         ),
         (
-            "prithvi_fcn_24l_merged",
-            "Prithvi 24L (Merged)",
+            "prithvi_fcn_24l_lora_folded",
+            "Prithvi 24L LoRA (Folded Weights)",
             "full_ft",
             PrithviFCNSegmentor(weights_path="", num_classes=2, adaptation="full_ft", randomized=True),
         ),
@@ -450,7 +450,7 @@ def main():
         )
 
         if key in (
-            "prithvi_fcn_24l_merged",
+            "prithvi_fcn_24l_lora_folded",
             "prithvi_fcn_lora_r8",
             "prithvi_fcn_sata_topolora",
             "prithvi_fcn_sata_topolora_folded",

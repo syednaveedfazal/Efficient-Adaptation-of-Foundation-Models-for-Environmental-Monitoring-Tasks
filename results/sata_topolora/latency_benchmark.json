@@ -106,8 +106,8 @@
         }
       }
     },
-    "prithvi_fcn_24l_merged": {
-      "label": "Prithvi 24L (Merged)",
+    "prithvi_fcn_24l_lora_folded": {
+      "label": "Prithvi 24L LoRA (Folded Weights)",
       "total_params": 306246658,
       "total_params_m": 306.25,
       "legacy_script_fwd_gflops": 727.96,
@@ -306,7 +306,7 @@
     }
   },
   "vit_stage_breakdown": {
-    "prithvi_fcn_24l_merged": {
+    "prithvi_fcn_24l_lora_folded": {
       "bs_1": {
         "patch_embed": 0.326,
         "early_attn": 1.635,
