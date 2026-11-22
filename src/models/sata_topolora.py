@@ -1,9 +1,11 @@
 import importlib.util
+import math
 from pathlib import Path
 from typing import Optional, Tuple, List
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from peft import LoraConfig, inject_adapter_in_model
 
 from src.models.prithvi_fcn import PrithviFCNDecoder
@@ -22,34 +24,52 @@ def _load_prithvi_mae_module():
     return mod
 
 
-def compute_morans_i(A_bar: torch.Tensor, h_spatial: torch.Tensor) -> torch.Tensor:
+def compute_morans_i(
+    h_spatial: torch.Tensor,
+    grid_size: Optional[Tuple[int, int]] = None,
+) -> torch.Tensor:
     """
-    Computes token-level standardized Moran's I spatial autocorrelation scores.
+    Computes 8-neighbor multi-channel spatial autocorrelation (Local Moran's I cosine form)
+    directly on the 2D patch grid without extracting explicit (N, N) attention maps.
+
+    Using full D-dimensional L2-normalized pre-LayerNorm features over the 3x3 Moore
+    neighborhood preserves FlashAttention (SDPA) and avoids LayerNorm channel-mean collapse
+    and minority-class magnitude bias.
 
     Args:
-        A_bar: (B, N, N) pairwise spatial attention weights between spatial tokens.
-        h_spatial: (B, N, D) spatial token representations entering FFN.
+        h_spatial: (B, N, D) pre-LayerNorm spatial token representations on an H x W grid.
+        grid_size: Optional (H, W) tuple; inferred as (sqrt(N), sqrt(N)) when square.
 
     Returns:
         s: (B, N) standardized spatial autocorrelation score per token.
-           High positive s indicates extreme spatial clustering (redundant background).
-           Low or negative s indicates spatial heterogeneity (scar boundaries / edges).
+           High positive s indicates locally uniform background (similar to all 8 neighbors).
+           Low or negative s indicates sharp boundaries / heterogeneous burn edges.
     """
-    # Token attribute: channel mean
-    a = h_spatial.mean(dim=-1)  # (B, N)
-    mu_a = a.mean(dim=-1, keepdim=True)
-    sigma_a = a.std(dim=-1, keepdim=True) + 1e-6
-    z = (a - mu_a) / sigma_a  # (B, N)
+    B, N, D = h_spatial.shape
+    if grid_size is None:
+        H = math.isqrt(N)
+        if H * H != N:
+            raise ValueError(f"N={N} is not a perfect square; pass explicit grid_size=(H, W)")
+        W = H
+    else:
+        H, W = grid_size
 
-    # Local spatial lag: z_bar = A_bar @ z
-    z_bar = torch.bmm(A_bar, z.unsqueeze(-1)).squeeze(-1)  # (B, N)
+    # L2-normalize across all D channels and reshape to (B, D, H, W)
+    u = F.normalize(h_spatial.float(), p=2, dim=-1)
+    u_grid = u.transpose(1, 2).reshape(B, D, H, W)
 
-    # Local Moran's I
-    I_val = z * z_bar  # (B, N)
+    # Exact 8-neighbor spatial lag (3x3 Moore window excluding center token)
+    sum_3x3 = F.avg_pool2d(u_grid, kernel_size=3, stride=1, padding=1, divisor_override=1)
+    ones = torch.ones((1, 1, H, W), device=u_grid.device, dtype=u_grid.dtype)
+    nbr_count = F.avg_pool2d(ones, kernel_size=3, stride=1, padding=1, divisor_override=1) - 1.0
+    u_lag = (sum_3x3 - u_grid) / nbr_count
 
-    # Standardize across spatial tokens
+    # Mean cosine similarity between each token and its 8 immediate spatial neighbors
+    I_val = (u_grid * u_lag).sum(dim=1).reshape(B, N)
+
+    # Standardize across spatial tokens per image
     s = (I_val - I_val.mean(dim=-1, keepdim=True)) / (I_val.std(dim=-1, keepdim=True) + 1e-6)
-    return s
+    return s.to(h_spatial.dtype)
 
 
 def multi_partition_bipartite_merge(
@@ -57,6 +77,7 @@ def multi_partition_bipartite_merge(
     s: torch.Tensor,
     keep_B: int = 256,
     merge_ratio: int = 4,
+    random_matching: bool = False,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """
     Performs multi-partition (r:1) bipartite token matching and merging on Set A while
@@ -64,9 +85,11 @@ def multi_partition_bipartite_merge(
 
     Args:
         h_spatial: (B, N_spatial, C) spatial token representations entering FFN.
-        s: (B, N_spatial) standardized Local Moran's I score per spatial token.
+        s: (B, N_spatial) standardized spatial autocorrelation score per spatial token.
         keep_B: Number of lowest-scoring (boundary/heterogeneous) tokens kept unmerged (default 256).
         merge_ratio: Compression ratio r for Set A homogeneous background tokens (default 4 for 4:1).
+        random_matching: When True (random control ablation), assign source tokens to random
+                         Set A anchors instead of cosine-similarity matching.
 
     Returns:
         h_B: (B, keep_B, C) unmerged Set B boundary tokens.
@@ -97,15 +120,19 @@ def multi_partition_bipartite_merge(
             dim=1,
         )  # (B, N_src) e.g. 576
 
-        # Cosine similarity matching from N_src source tokens to M_anchors anchor tokens
-        h_det = h_spatial.detach()
-        anchor_feat = torch.gather(h_det, 1, idx_anchor.unsqueeze(-1).expand(-1, -1, C))
-        src_feat = torch.gather(h_det, 1, idx_src.unsqueeze(-1).expand(-1, -1, C))
+        if random_matching:
+            # True random control: pair Set A source tokens to arbitrary Set A anchors
+            best_j = torch.randint(0, M_anchors, (B, N_src), device=h_spatial.device)
+        else:
+            # Cosine similarity matching from N_src source tokens to M_anchors anchor tokens
+            h_det = h_spatial.detach()
+            anchor_feat = torch.gather(h_det, 1, idx_anchor.unsqueeze(-1).expand(-1, -1, C))
+            src_feat = torch.gather(h_det, 1, idx_src.unsqueeze(-1).expand(-1, -1, C))
 
-        src_norm = src_feat / (src_feat.norm(dim=-1, keepdim=True) + 1e-6)
-        anchor_norm = anchor_feat / (anchor_feat.norm(dim=-1, keepdim=True) + 1e-6)
-        S = torch.bmm(src_norm, anchor_norm.transpose(1, 2))  # (B, N_src, M_anchors)
-        best_j = S.argmax(dim=-1)  # (B, N_src)
+            src_norm = src_feat / (src_feat.norm(dim=-1, keepdim=True) + 1e-6)
+            anchor_norm = anchor_feat / (anchor_feat.norm(dim=-1, keepdim=True) + 1e-6)
+            S = torch.bmm(src_norm, anchor_norm.transpose(1, 2))  # (B, N_src, M_anchors)
+            best_j = S.argmax(dim=-1)  # (B, N_src)
 
     # Gather differentiable token features
     h_B = torch.gather(h_spatial, 1, idx_B.unsqueeze(-1).expand(-1, -1, C))
@@ -178,40 +205,18 @@ class SataMultiMergeBlock(nn.Module):
         B, N_total, C = x.shape
         N_spatial = N_total - 1  # 1024 patch tokens (index 1 to 1024)
 
-        # ── 1. Self-Attention with Attention Map Extraction ────────────────
-        norm1_x = self.block.norm1(x)
-        attn_mod = self.block.attn
+        # ── 1. Fused Self-Attention (SDPA / FlashAttention preserved) ──────
+        x = x + self.block.drop_path1(self.block.ls1(self.block.attn(self.block.norm1(x))))
 
-        gate = attn_mod.gate(norm1_x).sigmoid() if getattr(attn_mod, "gate", None) is not None else None
-        qkv = attn_mod.qkv(norm1_x).reshape(B, N_total, 3, attn_mod.num_heads, attn_mod.head_dim).permute(2, 0, 3, 1, 4)
-        q, k, v = qkv.unbind(0)
-        q = attn_mod.q_norm(q)
-        k = attn_mod.k_norm(k)
-
-        scale = attn_mod.scale
-        q_scaled = q * scale
-        attn_weights = (q_scaled @ k.transpose(-2, -1)).softmax(dim=-1)
-
-        x_attn = attn_mod.attn_drop(attn_weights) @ v
-        x_attn = x_attn.transpose(1, 2).reshape(B, N_total, C)
-        x_attn = attn_mod.norm(x_attn)
-        if gate is not None:
-            x_attn = x_attn * gate
-        x_attn = attn_mod.proj(x_attn)
-        x_attn = attn_mod.proj_drop(x_attn)
-
-        # Residual after attention
-        x = x + self.block.drop_path1(self.block.ls1(x_attn))
-
-        # ── 2. Moran's I Spatial Scoring & Multi-Partition Merging ─────────
+        # ── 2. 8-Neighbor Spatial Autocorrelation & Multi-Partition Merging ─
+        x_spatial_pre = x[:, 1:, :]
         h = self.block.norm2(x)
         h_cls = h[:, :1, :]
         h_spatial = h[:, 1:, :]
 
         with torch.no_grad():
             if self.scoring == "morans_i":
-                A_bar = attn_weights[:, :, 1:, 1:].detach().mean(dim=1)  # (B, N_spatial, N_spatial)
-                s = compute_morans_i(A_bar, h_spatial.detach())          # (B, N_spatial)
+                s = compute_morans_i(x_spatial_pre.detach())  # (B, N_spatial)
             else:
                 B_sz, N_spatial, _ = h_spatial.shape
                 s = torch.randn(B_sz, N_spatial, device=x.device, dtype=h_spatial.dtype)
@@ -221,6 +226,7 @@ class SataMultiMergeBlock(nn.Module):
             s=s,
             keep_B=self.keep_B,
             merge_ratio=self.merge_ratio,
+            random_matching=(self.scoring == "random"),
         )
 
         # Assemble compressed sequence entering FFN: [CLS, Set B, Merged Set A]
@@ -423,6 +429,29 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
             f"start_block={self.start_block} ffn_tokens={merged_tokens}] "
             f"Parameters — total: {total:,} | trainable: {trainable:,} ({100 * trainable / total:.2f}%)"
         )
+
+    def fold_lora_for_inference(self) -> "PrithviFCNSataTopoLoRASegmentor":
+        """Fold FFN LoRA adapters (W' = W + (alpha/r) B A) into plain nn.Linear layers for deployment."""
+        for blk in self.encoder.blocks:
+            inner = blk.block if isinstance(blk, SataMultiMergeBlock) else blk
+            for attr in ("fc1", "fc2"):
+                mod = getattr(inner.mlp, attr, None)
+                if mod is not None and hasattr(mod, "base_layer") and hasattr(mod, "lora_A"):
+                    if hasattr(mod, "merge"):
+                        mod.merge()
+                    base = mod.base_layer
+                    plain = nn.Linear(
+                        base.in_features,
+                        base.out_features,
+                        bias=base.bias is not None,
+                        device=base.weight.device,
+                        dtype=base.weight.dtype,
+                    )
+                    plain.weight.data.copy_(base.weight.data)
+                    if base.bias is not None:
+                        plain.bias.data.copy_(base.bias.data)
+                    setattr(inner.mlp, attr, plain)
+        return self
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """

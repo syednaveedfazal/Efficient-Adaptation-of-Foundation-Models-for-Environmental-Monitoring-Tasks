@@ -253,9 +253,9 @@ def capture_block8_morans_and_split(
     captured: Dict[str, np.ndarray] = {}
     orig_merge = sata_mod.multi_partition_bipartite_merge
 
-    def spy_merge(h_spatial, s, keep_B=256, merge_ratio=4):
+    def spy_merge(h_spatial, s, keep_B=256, merge_ratio=4, random_matching=False):
         h_B, h_merged, idx_B, idx_anchor, idx_src, best_j = orig_merge(
-            h_spatial=h_spatial, s=s, keep_B=keep_B, merge_ratio=merge_ratio
+            h_spatial=h_spatial, s=s, keep_B=keep_B, merge_ratio=merge_ratio, random_matching=random_matching
         )
         if "morans_i" not in captured:
             captured["morans_i"] = s[0].detach().cpu().numpy().reshape(32, 32)

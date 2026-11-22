@@ -80,7 +80,7 @@ def build_benchmark_models():
         ),
         (
             "prithvi_fcn_sata_topolora",
-            "Prithvi 4:1 SATA + TopoLoRA",
+            "Prithvi 4:1 SATA + TopoLoRA (SDPA)",
             "lora",
             PrithviFCNSataTopoLoRASegmentor(
                 weights_path="",
@@ -93,6 +93,22 @@ def build_benchmark_models():
                 bottleneck_channels=256,
                 randomized=True,
             ),
+        ),
+        (
+            "prithvi_fcn_sata_topolora_folded",
+            "Prithvi 4:1 SATA + TopoLoRA (Folded)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                randomized=True,
+            ).fold_lora_for_inference(),
         ),
     ]
 
@@ -255,8 +271,7 @@ def benchmark_vit_breakdown(
         else:
             attach(blk, "late_block_total", record_start_to=late_block_starts if is_sata else None)
             inner = blk.block if is_sata else blk
-            if not is_sata:
-                attach(inner.attn, "late_attn")
+            attach(inner.attn, "late_attn")
             attach(inner.mlp, "late_mlp", record_end_to=mlp_ends if is_sata else None)
 
     orig_moran = sata_mod.compute_morans_i
@@ -317,13 +332,10 @@ def benchmark_vit_breakdown(
                         continue
                     totals_ms[k].append(sum(s.elapsed_time(e) for s, e in pairs))
                 if is_sata:
-                    # Manual attention + norm1/norm2 sits between late block entry and compute_morans_i start
-                    manual_attn = sum(s.elapsed_time(ms) for s, ms in zip(late_block_starts, moran_starts))
                     unmerge_res = sum(
                         me.elapsed_time(be)
                         for me, (_bs, be) in zip(mlp_ends, buckets["late_block_total"])
                     )
-                    totals_ms["late_attn"][-1] = manual_attn
                     totals_ms["late_unmerge_residual"].append(unmerge_res)
     finally:
         for h in handles:
@@ -391,10 +403,18 @@ def main():
             f"BS=1: {bs1.get('ms_per_image')} ms/img ({bs1.get('throughput_imgs_per_s')} img/s)"
         )
 
-        if key in ("prithvi_fcn_24l_merged", "prithvi_fcn_lora_r8", "prithvi_fcn_sata_topolora") and device.type == "cuda":
+        if key in (
+            "prithvi_fcn_24l_merged",
+            "prithvi_fcn_lora_r8",
+            "prithvi_fcn_sata_topolora",
+            "prithvi_fcn_sata_topolora_folded",
+        ) and device.type == "cuda":
             report["vit_stage_breakdown"][key] = {
                 f"bs_{bs}": benchmark_vit_breakdown(
-                    model, is_sata=(key == "prithvi_fcn_sata_topolora"), batch_size=bs, device=device
+                    model,
+                    is_sata=key.startswith("prithvi_fcn_sata_topolora"),
+                    batch_size=bs,
+                    device=device,
                 )
                 for bs in args.batch_sizes
             }

@@ -13,19 +13,19 @@
     "total_gflops": 1152.2822
   },
   "metrics": {
-    "loss": 0.21164488792419434,
-    "mean_iou": 0.8094674944877625,
-    "burn_iou": 0.653793215751648,
-    "bg_iou": 0.9651418328285217,
-    "burn_precision": 0.7939790487289429,
-    "burn_recall": 0.7846453189849854,
-    "burn_dice": 0.7706287503242493,
-    "pixel_accuracy": 0.9686216115951538
+    "loss": 0.23151129484176636,
+    "mean_iou": 0.8118928670883179,
+    "burn_iou": 0.659290075302124,
+    "bg_iou": 0.9644958972930908,
+    "burn_precision": 0.7995795011520386,
+    "burn_recall": 0.7881940007209778,
+    "burn_dice": 0.7764081954956055,
+    "pixel_accuracy": 0.9680746793746948
   },
   "hardware": {
     "gpu_name": "NVIDIA A40",
-    "max_memory_allocated_mb": 11281.37,
-    "max_memory_reserved_mb": 12226.0,
-    "training_duration_seconds": 717.46
+    "max_memory_allocated_mb": 5247.7,
+    "max_memory_reserved_mb": 5590.0,
+    "training_duration_seconds": 870.87
   }
 }

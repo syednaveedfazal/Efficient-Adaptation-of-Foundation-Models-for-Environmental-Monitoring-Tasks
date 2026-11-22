@@ -14,19 +14,28 @@ from src.utils.flops import count_encoder_flops, get_model_training_gflops
 
 
 def test_morans_i_scoring():
-    """Verify Moran's I scoring returns standardized (B, N) tensor."""
-    B, N, D = 2, 128, 64
+    """Verify 8-neighbor spatial Moran's I returns standardized (B, N) scores with low score on sharp boundaries."""
+    B, H, W, D = 2, 16, 16, 64
+    N = H * W
     torch.manual_seed(42)
     h_spatial = torch.randn(B, N, D)
-    attn = torch.softmax(torch.randn(B, N, N), dim=-1)
 
-    s = compute_morans_i(attn, h_spatial)
+    s = compute_morans_i(h_spatial)
     assert s.shape == (B, N)
     assert not torch.isnan(s).any()
     assert not torch.isinf(s).any()
     for b in range(B):
         assert abs(s[b].mean().item()) < 1e-4
         assert abs(s[b].std().item() - 1.0) < 1e-2
+
+    # Synthetic boundary test: uniform forest (+e0) with a distinct central burn block (+e1)
+    grid = torch.zeros(1, H, W, D)
+    grid[..., 0] = 1.0
+    grid[:, 6:10, 6:10, 0] = 0.0
+    grid[:, 6:10, 6:10, 1] = 1.0
+    s_syn = compute_morans_i(grid.reshape(1, N, D)).reshape(H, W)
+    # Boundary patch (6, 6) should score strictly lower than uniform interior forest (1, 1)
+    assert s_syn[6, 6].item() < s_syn[1, 1].item()
 
 
 def test_multi_partition_bipartite_merge_4to1():
@@ -257,5 +266,40 @@ def test_sata_topolora_random_scoring_mode():
     assert mlp_input_shapes == [(1, 449, 1024)]
     out.sum().backward()
     assert model.encoder.blocks[8].block.mlp.fc2.lora_B.default.weight.grad is not None
+
+
+def test_sata_fold_lora_output_equivalence():
+    """Verify folding FFN LoRA adapters matches layer outputs to float32 precision with zero wrappers."""
+    torch.manual_seed(42)
+    model = PrithviFCNSataTopoLoRASegmentor(
+        weights_path="",
+        num_classes=2,
+        keep_B=256,
+        merge_ratio=4,
+        start_block=8,
+        lora_rank=8,
+        lora_alpha=8,
+        bottleneck_channels=256,
+        randomized=True,
+    ).eval()
+    for name, p in model.named_parameters():
+        if "lora_B" in name:
+            p.data.normal_(0.0, 0.05)
+
+    z = torch.randn(2, 16, 1024)
+    x = torch.randn(1, 6, 512, 512)
+    with torch.no_grad():
+        mlp0_before = model.encoder.blocks[0].mlp(z)
+        mlp8_before = model.encoder.blocks[8].block.mlp(z)
+        model.fold_lora_for_inference()
+        mlp0_after = model.encoder.blocks[0].mlp(z)
+        mlp8_after = model.encoder.blocks[8].block.mlp(z)
+        out_after = model(x)
+
+    assert not hasattr(model.encoder.blocks[0].mlp.fc1, "lora_A")
+    assert not hasattr(model.encoder.blocks[8].block.mlp.fc1, "lora_A")
+    assert (mlp0_before - mlp0_after).abs().max().item() < 1e-5
+    assert (mlp8_before - mlp8_after).abs().max().item() < 1e-5
+    assert out_after.shape == (1, 2, 512, 512) and torch.isfinite(out_after).all()
 
 
