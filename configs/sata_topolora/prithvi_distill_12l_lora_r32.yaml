@@ -1,0 +1,45 @@
+seed: 42
+use_wandb: false
+wandb_project: burn-scar
+
+distill:              true
+distill_T:            2.0
+distill_weight:       1.0
+feat_distill:         0.5
+teacher_ckpt:         results/scope_v2/checkpoints/prithvi_fcn_lora_r8_seed_42_split_010pct/epoch=65-val/burn_iou=0.6792.ckpt
+teacher_weights_path: models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+teacher_lora_rank:    8
+teacher_lora_alpha:   8
+
+data:
+  raw_dir:     data/raw/hls_burn_scars
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_scenes.json
+  batch_size:  4
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_distill_12l_lora_r32
+  params:
+    weights_path:  models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    student_depth: 12
+    num_classes:   2
+    adaptation:    lora
+    lora_rank:     32
+    lora_alpha:    32
+    unfreeze_norm: true
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:     100
+  patience:       15
+  checkpoint_dir: results/checkpoints/
+  precision:      16-mixed

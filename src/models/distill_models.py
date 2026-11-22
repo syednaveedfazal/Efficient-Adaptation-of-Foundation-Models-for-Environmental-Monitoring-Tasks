@@ -170,6 +170,7 @@ class PrithviDistilledSegmentor(nn.Module):
         randomized: bool = False,
         lora_rank: int = 8,
         lora_alpha: int = 8,
+        unfreeze_norm: bool = False,
         **kwargs,
     ):
         super().__init__()
@@ -205,6 +206,11 @@ class PrithviDistilledSegmentor(nn.Module):
 
         self.encoder = full_model.encoder
         apply_adaptation(self.encoder, adaptation, lora_rank=lora_rank, lora_alpha=lora_alpha)
+        if unfreeze_norm:
+            for mod in self.encoder.modules():
+                if isinstance(mod, nn.LayerNorm):
+                    for prm in mod.parameters():
+                        prm.requires_grad = True
         self.decoder = PrithviFCNDecoder(in_channels=self.EMBED_DIM, num_classes=num_classes)
         self.last_spatial_features: Optional[torch.Tensor] = None
 
