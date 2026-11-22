@@ -158,3 +158,47 @@ def test_real_prithvi_12l_strided_weight_load():
         randomized=False,
     )
     assert len(model.encoder.blocks) == 12
+
+
+def test_base_encoder_feature_only_distill_12l_lora():
+    """Verify 12L LoRA student distills features from frozen 24L pretrained base encoder with no teacher_ckpt."""
+    cfg = {
+        "distill": True,
+        "distill_T": 2.0,
+        "distill_weight": 0.0,
+        "feat_distill": 0.2,
+        "teacher_ckpt": None,
+        "teacher_weights_path": "",
+        "model": {
+            "name": "prithvi_fcn_distill_12l_base_lora",
+            "params": {
+                "weights_path": "",
+                "student_depth": 12,
+                "num_classes": 2,
+                "adaptation": "lora",
+                "lora_rank": 8,
+                "lora_alpha": 8,
+                "randomized": True,
+            },
+        },
+        "loss": {"ce_weight": 0.5, "dice_weight": 0.5, "class_weights": [1.0, 8.0]},
+        "optimizer": {"lr": 2e-4, "weight_decay": 1e-2},
+        "trainer": {"max_epochs": 10},
+    }
+    module = SegmentationModule(cfg)
+    assert module.teacher is not None
+    assert all(not p.requires_grad for p in module.teacher.parameters())
+    assert not any(k.startswith("teacher") for k in module.state_dict())
+
+    trainable = sum(p.numel() for p in module.model.parameters() if p.requires_grad)
+    assert trainable == 3_933_186, f"Expected 3,933,186 trainable params for 12L LoRA r=8, got {trainable:,}"
+
+    module.train()
+    imgs = torch.randn(1, 6, 512, 512)
+    masks = torch.randint(0, 2, (1, 512, 512))
+    loss = module._shared_step((imgs, masks), stage="train")
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert module.model.encoder.blocks[0].attn.qkv.lora_B.default.weight.grad is not None
+    assert module.model.decoder.head[0].weight.grad is not None
+

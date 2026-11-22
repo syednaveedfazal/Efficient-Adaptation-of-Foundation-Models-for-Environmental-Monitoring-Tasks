@@ -64,6 +64,7 @@ MODEL_REGISTRY: dict = {
     "resnet18_fcn_scratch":             ResNet18FCNSegmentor,
     "resnet18_fcn_distill":             ResNet18FCNSegmentor,
     "prithvi_fcn_distill_12l":          PrithviDistilledSegmentor,
+    "prithvi_fcn_distill_12l_base_lora": PrithviDistilledSegmentor,
 }
 
 

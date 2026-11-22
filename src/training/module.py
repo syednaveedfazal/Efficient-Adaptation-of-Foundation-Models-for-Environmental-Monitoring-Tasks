@@ -16,40 +16,53 @@ from src.evaluation.metrics import compute_metrics, classification_metrics  # li
 
 
 def build_teacher(cfg: dict) -> torch.nn.Module:
-    """Load a frozen Prithvi LoRA teacher checkpoint for knowledge distillation."""
+    """Load a frozen 24L Prithvi teacher (either fine-tuned LoRA checkpoint or raw pretrained base encoder)."""
     from src.models.prithvi_fcn import PrithviFCNSegmentor
 
     params = cfg["model"]["params"]
     ckpt_path = cfg.get("teacher_ckpt") or params.get("teacher_ckpt") or params.get("init_from")
-    if not ckpt_path:
-        raise ValueError("distill: true requires teacher_ckpt in config")
+    weights_path = cfg.get("teacher_weights_path")
+    if weights_path is None:
+        weights_path = params.get("weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt")
 
-    weights_path = cfg.get("teacher_weights_path") or params.get(
-        "weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt"
-    )
-    lora_rank = int(cfg.get("teacher_lora_rank", params.get("lora_rank", 8)))
-    lora_alpha = int(cfg.get("teacher_lora_alpha", params.get("lora_alpha", 8)))
+    if ckpt_path:
+        lora_rank = int(cfg.get("teacher_lora_rank", params.get("lora_rank", 8)))
+        lora_alpha = int(cfg.get("teacher_lora_alpha", params.get("lora_alpha", 8)))
+        teacher = PrithviFCNSegmentor(
+            weights_path=weights_path,
+            num_classes=params["num_classes"],
+            adaptation="lora",
+            lora_rank=lora_rank,
+            lora_alpha=lora_alpha,
+            randomized=not bool(weights_path),
+        )
+        sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
+        sd = {k[len("model."):]: v for k, v in sd.items() if k.startswith("model.")}
+        teacher.load_state_dict(sd, strict=True)
+    else:
+        if float(cfg.get("distill_weight", 1.0)) > 0:
+            raise ValueError(
+                "teacher_ckpt is required when distill_weight > 0; set distill_weight: 0.0 "
+                "for feature-only distillation from the pretrained base encoder."
+            )
+        teacher = PrithviFCNSegmentor(
+            weights_path=weights_path,
+            num_classes=params["num_classes"],
+            adaptation="linear_probe",
+            randomized=not bool(weights_path),
+        )
 
-    teacher = PrithviFCNSegmentor(
-        weights_path=weights_path,
-        num_classes=params["num_classes"],
-        adaptation="lora",
-        lora_rank=lora_rank,
-        lora_alpha=lora_alpha,
-    )
-    sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
-    sd = {k[len("model."):]: v for k, v in sd.items() if k.startswith("model.")}
-    teacher.load_state_dict(sd, strict=True)
     for prm in teacher.parameters():
         prm.requires_grad = False
     return teacher.eval()
 
 
-def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor):
-    """Run teacher forward pass and return (logits, spatial_features [B, 1024, 32, 32])."""
+def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor, need_logits: bool = True):
+    """Run teacher forward pass and return (logits_or_None, spatial_features [B, 1024, 32, 32])."""
     feats = teacher.encoder.forward_features(x)
     spatial = teacher.encoder.prepare_features_for_image_model([feats[-1]])[0]
-    return teacher.decoder(spatial), spatial
+    logits = teacher.decoder(spatial) if need_logits else None
+    return logits, spatial
 
 
 class SegmentationModule(pl.LightningModule):
@@ -110,16 +123,18 @@ class SegmentationModule(pl.LightningModule):
         teacher.eval()
 
         with torch.no_grad():
-            t_logits, t_feats = teacher_forward(teacher, imgs)
+            t_logits, t_feats = teacher_forward(teacher, imgs, need_logits=(self.distill_weight > 0))
 
-        T = self.distill_T
-        kl = F.kl_div(
-            F.log_softmax(logits.float() / T, dim=1),
-            F.softmax(t_logits.float() / T, dim=1),
-            reduction="none",
-        ).sum(dim=1).mean() * (T * T)
-        loss = self.distill_weight * kl
-        self.log("train/distill_kl", kl, on_step=False, on_epoch=True)
+        loss = logits.new_zeros(())
+        if self.distill_weight > 0 and t_logits is not None:
+            T = self.distill_T
+            kl = F.kl_div(
+                F.log_softmax(logits.float() / T, dim=1),
+                F.softmax(t_logits.float() / T, dim=1),
+                reduction="none",
+            ).sum(dim=1).mean() * (T * T)
+            loss = loss + self.distill_weight * kl
+            self.log("train/distill_kl", kl, on_step=False, on_epoch=True)
 
         s_feats = getattr(self.model, "last_spatial_features", None)
         if self.feat_distill > 0 and s_feats is not None:
