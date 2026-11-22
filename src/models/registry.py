@@ -56,9 +56,10 @@ MODEL_REGISTRY: dict = {
     # From-scratch CNN baseline (no foundation model)
     "eurosat_cnn_scratch":          CNNClassifier,
     # Unified Multi-Merge SATA + TopoLoRA
-    "prithvi_fcn_sata_topolora":        PrithviFCNSataTopoLoRASegmentor,
-    "prithvi_fcn_sata_topolora_random": PrithviFCNSataTopoLoRASegmentor,
-    "prithvi_fcn_sata_topolora_cached": PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora":          PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_random":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_cached":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_refresh4": PrithviFCNSataTopoLoRASegmentor,
     # Lightweight CNN & depth-distilled Prithvi students
     "resnet18_fcn_scratch":             ResNet18FCNSegmentor,
     "resnet18_fcn_distill":             ResNet18FCNSegmentor,

@@ -273,6 +273,7 @@ class SataMultiMergeBlock(nn.Module):
         merge_ratio: int = 4,
         scoring: str = "morans_i",
         routing_cache: Optional[dict] = None,
+        refresh_routing: bool = True,
     ):
         super().__init__()
         if scoring not in ("morans_i", "random"):
@@ -282,6 +283,7 @@ class SataMultiMergeBlock(nn.Module):
         self.merge_ratio = merge_ratio
         self.scoring = scoring
         self._routing_cache = routing_cache
+        self.refresh_routing = bool(refresh_routing)
 
     def __getattr__(self, name: str):
         try:
@@ -312,7 +314,11 @@ class SataMultiMergeBlock(nn.Module):
         h = self.block.norm2(x)
         h_spatial = h[:, 1:, :]
 
-        plan = self._routing_cache.get("plan") if self._routing_cache is not None else None
+        plan = (
+            None
+            if (self._routing_cache is None or self.refresh_routing)
+            else self._routing_cache.get("plan")
+        )
         if plan is None:
             with torch.no_grad():
                 if self.scoring == "morans_i":
@@ -417,16 +423,24 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         adaptation: str = "lora",
         scoring: str = "morans_i",
         reuse_routing: bool = False,
+        routing_refresh_every: Optional[int] = None,
         **kwargs,
     ):
         super().__init__()
+        if routing_refresh_every is not None and routing_refresh_every < 1:
+            raise ValueError(f"routing_refresh_every must be >= 1, got {routing_refresh_every}")
         self.keep_B = keep_B
         self.merge_ratio = merge_ratio
         self.start_block = start_block
         self.adaptation = adaptation
         self.scoring = scoring
         self.reuse_routing = bool(reuse_routing)
-        self._routing_cache: Optional[dict] = {} if self.reuse_routing else None
+        self.routing_refresh_every = routing_refresh_every
+        use_cache = (
+            (routing_refresh_every is not None and routing_refresh_every > 1)
+            or (routing_refresh_every is None and self.reuse_routing)
+        )
+        self._routing_cache: Optional[dict] = {} if use_cache else None
 
         # ── 1. Load Prithvi backbone ──────────────────────────────────────
         prithvi_mod = _load_prithvi_mae_module()
@@ -475,12 +489,19 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         # ── 3. Wrap Blocks >= start_block with Multi-Merge SATA ───────────
         num_blocks = len(self.encoder.blocks)
         for i in range(self.start_block, num_blocks):
+            if self._routing_cache is None:
+                refresh_here = True
+            elif self.routing_refresh_every is not None:
+                refresh_here = ((i - self.start_block) % self.routing_refresh_every) == 0
+            else:
+                refresh_here = (i == self.start_block)
             self.encoder.blocks[i] = SataMultiMergeBlock(
                 self.encoder.blocks[i],
-                keep_B        = self.keep_B,
-                merge_ratio   = self.merge_ratio,
-                scoring       = self.scoring,
-                routing_cache = self._routing_cache,
+                keep_B          = self.keep_B,
+                merge_ratio     = self.merge_ratio,
+                scoring         = self.scoring,
+                routing_cache   = self._routing_cache,
+                refresh_routing = refresh_here,
             )
 
         # ── 4. Spatial Conv Adapter (Depthwise 3x3 + Pointwise 1x1) ───────

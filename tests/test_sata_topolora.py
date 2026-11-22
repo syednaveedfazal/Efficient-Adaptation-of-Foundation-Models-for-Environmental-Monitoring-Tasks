@@ -405,4 +405,68 @@ def test_sata_reuse_routing_caches_block8_plan():
     assert model.encoder.blocks[23].block.mlp.fc2.lora_B.default.weight.grad is not None
 
 
+def test_sata_periodic_routing_refresh_every_4():
+    """Verify routing_refresh_every=4 refreshes Moran's I & routing at Blocks 8, 12, 16, 20 (4x total)."""
+    with pytest.raises(ValueError):
+        PrithviFCNSataTopoLoRASegmentor(weights_path="", routing_refresh_every=0, randomized=True)
+
+    model = PrithviFCNSataTopoLoRASegmentor(
+        weights_path="",
+        num_classes=2,
+        keep_B=256,
+        merge_ratio=4,
+        start_block=8,
+        lora_rank=8,
+        lora_alpha=8,
+        bottleneck_channels=256,
+        routing_refresh_every=4,
+        randomized=True,
+    )
+    model.train()
+
+    refresh_blocks = [i for i in range(8, 24) if model.encoder.blocks[i].refresh_routing]
+    assert refresh_blocks == [8, 12, 16, 20], f"Expected refresh at [8, 12, 16, 20], got {refresh_blocks}"
+
+    calls = {"moran": 0, "routing": 0}
+    orig_moran = sata_mod.compute_morans_i
+    orig_routing = sata_mod.build_sata_routing
+
+    def spy_moran(*args, **kwargs):
+        calls["moran"] += 1
+        return orig_moran(*args, **kwargs)
+
+    def spy_routing(*args, **kwargs):
+        calls["routing"] += 1
+        return orig_routing(*args, **kwargs)
+
+    mlp_shapes = []
+    handles = [
+        model.encoder.blocks[i].block.mlp.register_forward_pre_hook(
+            lambda _m, args: mlp_shapes.append(args[0].shape)
+        )
+        for i in range(8, 24)
+    ]
+
+    sata_mod.compute_morans_i = spy_moran
+    sata_mod.build_sata_routing = spy_routing
+    try:
+        x = torch.randn(1, 6, 512, 512)
+        out = model(x)
+        out.sum().backward()
+    finally:
+        sata_mod.compute_morans_i = orig_moran
+        sata_mod.build_sata_routing = orig_routing
+        for h in handles:
+            h.remove()
+
+    assert out.shape == (1, 2, 512, 512)
+    assert calls["moran"] == 4, f"Expected 4 Moran's I calls with refresh_every=4, got {calls['moran']}"
+    assert calls["routing"] == 4, f"Expected 4 routing calls with refresh_every=4, got {calls['routing']}"
+    assert len(mlp_shapes) == 16 and all(sh == (1, 449, 1024) for sh in mlp_shapes)
+    assert len(model._routing_cache) == 0
+    assert model.encoder.blocks[8].block.mlp.fc2.lora_B.default.weight.grad is not None
+    assert model.encoder.blocks[20].block.mlp.fc2.lora_B.default.weight.grad is not None
+
+
+
 

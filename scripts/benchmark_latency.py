@@ -144,6 +144,40 @@ def build_benchmark_models():
                 randomized=True,
             ).fold_lora_for_inference(),
         ),
+        (
+            "prithvi_fcn_sata_topolora_refresh4",
+            "Prithvi 4:1 SATA Refresh-4 (SDPA)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                routing_refresh_every=4,
+                randomized=True,
+            ),
+        ),
+        (
+            "prithvi_fcn_sata_topolora_refresh4_folded",
+            "Prithvi 4:1 SATA Refresh-4 (Folded)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                routing_refresh_every=4,
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
     ]
 
 
@@ -456,6 +490,8 @@ def main():
             "prithvi_fcn_sata_topolora_folded",
             "prithvi_fcn_sata_topolora_cached",
             "prithvi_fcn_sata_topolora_cached_folded",
+            "prithvi_fcn_sata_topolora_refresh4",
+            "prithvi_fcn_sata_topolora_refresh4_folded",
         ) and device.type == "cuda":
             report["vit_stage_breakdown"][key] = {
                 f"bs_{bs}": benchmark_vit_breakdown(
@@ -467,6 +503,7 @@ def main():
                 for bs in args.batch_sizes
             }
 
+        model.to("cpu")
         del model
         if device.type == "cuda":
             torch.cuda.empty_cache()

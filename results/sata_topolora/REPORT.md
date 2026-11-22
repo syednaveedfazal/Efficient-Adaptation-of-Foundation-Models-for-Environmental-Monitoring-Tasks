@@ -13,7 +13,7 @@ The unified [`PrithviFCNSataTopoLoRASegmentor`](file:///home/s07akhan/EAFM/src/m
    - **Set A (Homogeneous Background):** Compresses the top $N_A = 768$ tokens (75% of spatial grid) at a **4:1 ratio** into $M_{\text{anchors}} = 192$ merged tokens via multi-partition strided cosine matching (`576` source tokens matched to `192` anchors) and unified 1-op count-weighted `scatter_add_` (`build_sata_routing`).
    - **FFN Sequence Length (Blocks `8–23`):** $1\text{ (CLS)} + 256\text{ (Set B)} + 192\text{ (Merged Set A)} = \mathbf{449\text{ tokens}}$ (**-56.2% FFN tokens** in merged blocks), reducing total ViT encoder compute by **-154.62 GFLOPs (-21.4%)** from **722.36 GFLOPs** down to **567.74 GFLOPs** (`573.34` analytical total forward GFLOPs including decoder).
    - **Spatial Unmerging:** Broadcasts the $192$ merged FFN outputs back to their constituent positions via a single coalesced `torch.gather` after every block, restoring the full $1,025$-token ($32 \times 32$) feature grid.
-   - **Optional Block-8 Routing Cache (`reuse_routing=True`):** Computes `compute_morans_i` and `build_sata_routing` once at Block 8 and reuses the routing plan across Blocks `8–23`.
+   - **Optional Routing Cache / Periodic Refresh (`reuse_routing=True` or `routing_refresh_every=k`):** Computes `compute_morans_i` and `build_sata_routing` once at Block 8 (`reuse_routing=True`) or periodically every $k$ blocks (e.g., `routing_refresh_every=4` at Blocks `8, 12, 16, 20`) and reuses the routing plan in between.
 3. **TopoLoRA Integration (FFN-Only LoRA + Spatial Conv Adapter + Inference Folding):**
    - **100% Frozen Self-Attention:** Removes LoRA from `attn.qkv` and `attn.proj`, injecting LoRA ($r=8, \alpha=8$) strictly into `["mlp.fc1", "mlp.fc2"]` (**1,966,080** params). Supports `fold_lora_for_inference()` to merge FFN LoRA adapters directly into plain `nn.Linear` weights at deployment.
    - **Spatial Conv Adapter:** Applies a bottleneck depthwise-separable 2D convolution block ($1\times 1\text{ PW} \to 3\times 3\text{ DW} \to 1\times 1\text{ PW}$ with zero-initialized $\gamma = 0.0$, **529,409** params) to the unmerged $32 \times 32$ feature map before the `PrithviFCNDecoder` (**2,360,578** params) to smooth block-level broadcast boundaries.
@@ -32,8 +32,9 @@ The unified [`PrithviFCNSataTopoLoRASegmentor`](file:///home/s07akhan/EAFM/src/m
 | **SATA-Merge ($M=256$)** | Attn+FFN LoRA + 2:1 Merge (Blks 0–23) | 769 (0–23) | 5,506,050 (1.78%) | 619.28 (-14.3%) | 624.88 | 15,226 | 0.6333 | 0.7563 | 0.7964 | 0.9636 |
 | **TopoLoRA ($r=8$)** | FFN-Only LoRA + Spatial Conv (Unmerged) | 1,025 (All) | **4,856,067 (1.57%)** | 722.36 (0.0%) | 727.96 | 5,571 | 0.6465 | 0.7661 | 0.8054 | 0.9669 |
 | **SATA + TopoLoRA (4:1, Random Ctrl)** | FFN-Only LoRA + Random 4:1 Merge + Spatial Conv | 449 (8–23) | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | 5,240 | 0.6461 | 0.7647 | 0.8052 | 0.9678 |
-| **SATA + TopoLoRA (4:1, Cached Blk-8)** | FFN-Only LoRA + Static Blk-8 Routing + Spatial Conv | 449 (8–23) | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | **4,971** | 0.6444 | 0.7641 | 0.8039 | 0.9671 |
-| **SATA + TopoLoRA (4:1, Dynamic SDPA)** | **FFN-Only LoRA + 8-Nbr Moran's I + Spatial Conv** | **449 (8–23)** | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | 5,248 | **0.6593** | **0.7764** | **0.8119** | **0.9681** |
+| **SATA + TopoLoRA (4:1, Cached Blk-8)** | FFN-Only LoRA + Static Blk-8 Routing (1×) + Spatial Conv | 449 (8–23) | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | 4,971 | 0.6444 | 0.7641 | 0.8039 | 0.9671 |
+| **SATA + TopoLoRA (4:1, Refresh-4)** | **FFN-Only LoRA + Periodic Routing (`B8,12,16,20`, 4×) + Spatial Conv** | **449 (8–23)** | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | **4,970** | **0.6529** | **0.7703** | **0.8088** | **0.9683** |
+| **SATA + TopoLoRA (4:1, Dynamic SDPA)** | **FFN-Only LoRA + 8-Nbr Moran's I (16×) + Spatial Conv** | **449 (8–23)** | **4,856,067 (1.57%)** | **567.74 (-21.4%)** | **573.34** | 5,248 | **0.6593** | **0.7764** | **0.8119** | 0.9681 |
 
 ### 2.2 Moderate-Data Regime: 25% Label Budget (`split_025pct.json`, 135 Training Scenes)
 
@@ -65,41 +66,44 @@ Uniform forward FLOPs (`2 × MAC`) and FP16 AMP wall-clock latency were measured
 
 | Model | Total Params | Uniform Fwd GFLOPs (`2×MAC`) | BS=1 Latency (`ms/img`) | BS=4 Latency (`ms/img`) | BS=4 Throughput (`img/s`) | Burn IoU ↑ | Mean IoU ↑ | Pixel Acc ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **ResNet-18 FCN (Scratch)** | 13.50M | **56.23** | **3.14 ms** | **2.00 ms** | **499.7** | 0.6365 | 0.7995 | 96.66% |
-| **ResNet-18 FCN (KD from LoRA r=8)** | 13.76M | 56.23 | 3.14 ms | 2.00 ms | 499.7 | 0.5990 | 0.7794 | 96.36% |
-| **UNet (Baseline, Scratch)** | 23.62M | 437.17 | 16.67 ms | 15.53 ms | 64.4 | 0.5996 | — | — |
-| **Prithvi-12L Distilled (Ours)** | 155.09M (-49.4%) | **369.23 (-49.4%)** | **6.56 ms** | **6.08 ms** | **164.4** | 0.6474 | 0.8055 | 96.74% |
-| **Prithvi 24L LoRA (Folded Weights)** | 306.25M | 730.41 | 12.65 ms | 11.79 ms | 84.8 | **0.6727*** | **0.8177*** | 96.68%* |
-| **Prithvi LoRA r=8 (Unmerged)** | 309.39M | 736.86 | 26.27 ms | 21.32 ms | 46.9 | **0.6727** | **0.8177** | 96.68% |
-| **Prithvi 4:1 SATA + TopoLoRA (Random Ctrl)** | 308.74M | 583.02 (-20.9%) | ~27.4 ms | ~18.0 ms | ~55.5 | 0.6461 | 0.8052 | 96.78% |
-| **Prithvi 4:1 SATA + TopoLoRA (SDPA, Per-Block)** | 308.74M | 583.02 (-20.9%) | 27.39 ms | 18.02 ms | 55.5 | **0.6593** | **0.8119** | **96.81%** |
-| **Prithvi 4:1 SATA + TopoLoRA (Folded, Per-Block)** | 306.78M | 580.50 (-20.5%) | 20.95 ms | 13.93 ms | 71.8 | **0.6593*** | **0.8119*** | **96.81%*** |
-| **Prithvi 4:1 SATA Cached (SDPA, Blk-8 Reuse)** | 308.74M | 579.62 (-21.3%) | 19.44 ms | 14.90 ms | 67.1 | 0.6444 | 0.8039 | 96.71% |
-| **Prithvi 4:1 SATA Cached (Folded, Blk-8 Reuse)** | 306.78M | **577.10 (-21.0%)** | **13.22 ms** | **10.91 ms** | **91.7** | 0.6444* | 0.8039* | 96.71%* |
+| **ResNet-18 FCN (Scratch)** | 13.50M | **56.23** | **2.76 ms** | **2.00 ms** | **499.0** | 0.6365 | 0.7995 | 96.66% |
+| **ResNet-18 FCN (KD from LoRA r=8)** | 13.76M | 56.23 | 2.76 ms | 2.00 ms | 499.0 | 0.5990 | 0.7794 | 96.36% |
+| **UNet (Baseline, Scratch)** | 23.62M | 437.17 | 16.67 ms | 15.54 ms | 64.3 | 0.5996 | — | — |
+| **Prithvi-12L Distilled (Ours)** | 155.09M (-49.4%) | **369.23 (-49.4%)** | **6.61 ms** | **6.11 ms** | **163.7** | 0.6474 | 0.8055 | 96.74% |
+| **Prithvi 24L LoRA (Folded Weights)** | 306.25M | 730.41 | 12.72 ms | 11.82 ms | 84.6 | **0.6727*** | **0.8177*** | 96.68%* |
+| **Prithvi LoRA r=8 (Unmerged)** | 309.39M | 736.86 | 26.16 ms | 21.39 ms | 46.8 | **0.6727** | **0.8177** | 96.68% |
+| **Prithvi 4:1 SATA + TopoLoRA (Random Ctrl)** | 308.74M | 583.02 (-20.9%) | ~27.3 ms | ~18.1 ms | ~55.2 | 0.6461 | 0.8052 | 96.78% |
+| **Prithvi 4:1 SATA + TopoLoRA (SDPA, 16× Dynamic)** | 308.74M | 583.02 (-20.9%) | 27.31 ms | 18.10 ms | 55.2 | **0.6593** | **0.8119** | 96.81% |
+| **Prithvi 4:1 SATA + TopoLoRA (Folded, 16× Dynamic)** | 306.78M | 580.50 (-20.5%) | 24.69 ms | 14.04 ms | 71.2 | **0.6593*** | **0.8119*** | 96.81%* |
+| **Prithvi 4:1 SATA Refresh-4 (SDPA, 4× Periodic)** | 308.74M | 580.30 (-21.2%) | 20.40 ms | 15.65 ms | 63.9 | 0.6529 | 0.8088 | **96.83%** |
+| **Prithvi 4:1 SATA Refresh-4 (Folded, 4× Periodic)** | 306.78M | 577.78 (-20.9%) | 14.24 ms | **11.61 ms** | **86.1** | 0.6529* | 0.8088* | **96.83%*** |
+| **Prithvi 4:1 SATA Cached (SDPA, 1× Blk-8 Reuse)** | 308.74M | 579.62 (-21.3%) | 19.44 ms | 14.99 ms | 66.7 | 0.6444 | 0.8039 | 96.71% |
+| **Prithvi 4:1 SATA Cached (Folded, 1× Blk-8 Reuse)** | 306.78M | **577.10 (-21.0%)** | **13.29 ms** | **10.97 ms** | **91.1** | 0.6444* | 0.8039* | 96.71%* |
 
 *\*Folded-weight variants (`Prithvi 24L LoRA (Folded Weights)` and `Folded` SATA variants) represent the mathematically equivalent deployment form once LoRA adapters are merged into base linear weights.*
 
 ### 4.2 Stage-Level CUDA Breakdown: Turning `-21%` FLOPs into Real Wall-Clock Speedup
 
-Itemized CUDA event profiling in `results/sata_topolora/latency_benchmark.json` across Blocks `8–23` (`FP16 AMP` on `NVIDIA A40`, total ms per batch) shows how restoring SDPA, folding LoRA weights, unifying merge/unmerge, and caching Block 8 routing eliminate the v1 bottleneck:
+Itemized CUDA event profiling in `results/sata_topolora/latency_benchmark.json` across Blocks `8–23` (`FP16 AMP` on `NVIDIA A40`, total ms per batch) shows how restoring SDPA, folding LoRA weights, unifying merge/unmerge, and tuning routing refresh cadence (`16× -> 4× -> 1×`) create a smooth Pareto frontier:
 
-| Component (`Blocks 8–23`, total ms/batch) | Prithvi 24L LoRA (Folded Weights) `BS=1 / BS=4` | Prithvi LoRA r=8 (Unmerged) `BS=1 / BS=4` | 4:1 SATA Per-Block (Folded) `BS=1 / BS=4` | 4:1 SATA Cached (Folded) `BS=1 / BS=4` |
+| Component (`Blocks 8–23`, total ms/batch) | Prithvi 24L LoRA (Folded Weights) `BS=1 / BS=4` | 4:1 SATA 16× Dynamic (Folded) `BS=1 / BS=4` | 4:1 SATA 4× Refresh-4 (Folded) `BS=1 / BS=4` | 4:1 SATA 1× Cached (Folded) `BS=1 / BS=4` |
 | :--- | :---: | :---: | :---: | :---: |
-| **Self-Attention (`late_attn`)** | 3.27 ms / 10.39 ms | 6.57 ms / 19.45 ms | 4.45 ms / 10.86 ms *(SDPA restored)* | 4.34 ms / 11.08 ms |
-| **Moran's I Scoring (`compute_morans_i`)** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 3.25 ms / 9.47 ms *(16× calls)* | **0.18 ms / 0.60 ms** *(1× call, -93.7%)* |
-| **Routing / Merge (`build_sata_routing`)** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 6.94 ms / 4.26 ms *(16× calls)* | **0.14 ms / 0.27 ms** *(1× call, -93.6%)* |
-| **FFN / MLP (`late_mlp`)** | 3.53 ms / 14.08 ms | 9.36 ms / 30.51 ms | **2.40 ms / 5.98 ms** (**-57.5%** vs 24L Folded) | **1.96 ms / 6.08 ms** (**-56.8%** vs 24L Folded) |
-| **Unmerge + Residual (`late_unmerge_residual`)** | 0.00 ms / 0.00 ms | 0.00 ms / 0.00 ms | 0.49 ms / 1.78 ms *(1-op `gather`)* | 0.39 ms / 1.79 ms *(1-op `gather`)* |
-| **Total Late Blocks (`late_block_total`)** | 8.00 ms / 29.44 ms | 17.15 ms / 54.88 ms | 19.96 ms / 37.72 ms | **8.52 ms / 25.18 ms** (**-4.27 ms** vs 24L Folded) |
+| **Self-Attention (`late_attn`)** | 3.29 ms / 10.42 ms | 4.42 ms / 10.94 ms | 4.38 ms / 11.16 ms | 4.34 ms / 11.18 ms |
+| **Moran's I Scoring (`compute_morans_i`)** | 0.00 ms / 0.00 ms | 3.14 ms / 9.51 ms *(16×)* | **0.82 ms / 2.40 ms** *(4×, -74.7%)* | **0.19 ms / 0.60 ms** *(1×, -93.7%)* |
+| **Routing / Merge (`build_sata_routing`)** | 0.00 ms / 0.00 ms | 6.65 ms / 4.30 ms *(16×)* | **1.36 ms / 1.09 ms** *(4×, -74.6%)* | **0.15 ms / 0.27 ms** *(1×, -93.6%)* |
+| **FFN / MLP (`late_mlp`)** | 3.55 ms / 14.12 ms | **2.38 ms / 6.00 ms** (**-57.5%**) | **2.13 ms / 6.10 ms** (**-56.8%**) | **1.96 ms / 6.11 ms** (**-56.7%**) |
+| **Unmerge + Residual (`late_unmerge_residual`)** | 0.00 ms / 0.00 ms | 0.42 ms / 1.79 ms | 0.40 ms / 1.79 ms | 0.40 ms / 1.80 ms |
+| **Total Late Blocks (`late_block_total`)** | 8.03 ms / 29.51 ms | 19.33 ms / 37.93 ms | **10.86 ms / 27.92 ms** (**-1.59 ms** vs 24L) | **8.59 ms / 25.32 ms** (**-4.18 ms** vs 24L) |
 
 ### 4.3 Core Conclusions for Presentation
 
 1. **Spatially Aware Merging Matters (+1.32 pp Over Random Control):** With pre-LayerNorm 8-neighbor cosine Moran's I, per-block `4:1 SATA + TopoLoRA` reaches **0.6593 Burn IoU** (`0.8119` Mean IoU, `96.81%` Pixel Accuracy) vs. **0.6461** for true random `4:1` merging (**+1.32 pp**), confirming that preserving fine boundary tokens in Set B drives real segmentation gains rather than generic regularization alone.
-2. **Restoring SDPA + Folding LoRA + Caching Routing Beats 24L Folded ViT Outright:**
-   - Restoring fused FlashAttention (`SDPA`) slashed `late_attn` (`BS=4`) by **-82.3%** (`60.53 ms -> 10.67 ms`) and cut peak training VRAM by **-53.5%** (`11,281 MB -> 5,248 MB`).
-   - Reusing the Block 8 routing plan (`reuse_routing=True`) collapses Moran's I + routing overhead **17×** (`13.73 ms -> 0.87 ms` at `BS=4`), pushing **`4:1 SATA Cached (Folded)`** to **`10.91 ms/img`** (`91.7 img/s`) — **-7.5% faster than `Prithvi 24L LoRA (Folded Weights)` (`11.79 ms/img`, `84.8 img/s`)** and **`1.95×` faster than unmerged `Prithvi LoRA r=8` (`21.32 ms/img`)**.
-3. **Dynamic vs. Static Routing Trade-off:** Freezing Block 8's mid-level merge map across all 16 deep blocks (`8–23`) trades **-1.49 pp** Burn IoU (`0.6593 -> 0.6444`) for that extra `-3.0 ms/img` wall-clock gain, showing that deeper semantic layers benefit from refreshed spatial clusters (`Per-Block Dynamic SATA`: `0.6593` Burn IoU at `13.93 ms/img` folded vs. `Static Blk-8 Cached SATA`: `0.6444` Burn IoU at `10.91 ms/img` folded).
-4. **Depth Distillation Remains the Fastest High-Throughput Pareto Point (`Prithvi-12L Distilled`):** Pruning depth `24 -> 12` blocks via KL + feature MSE distillation from `Prithvi LoRA r=8` achieves **0.6474 Burn IoU** (`96.74%` pixel accuracy) — outperforming `ResNet-18` (`0.6365`), `ResNet-18 KD` (`0.5990`), and `UNet` (`0.5996`) — while running at **`6.56 ms/img` (`BS=1`) / `6.08 ms/img` (`BS=4`, `164.4 img/s`)**: **`1.94×` faster** than `Prithvi 24L LoRA (Folded Weights)`, **`3.51×` faster** than `Prithvi LoRA r=8 (Unmerged)`, and **`2.55×` faster** than `UNet`.
-5. **Presentation Figures Generated:**
+2. **Smooth Refresh-Cadence Pareto Frontier (`1× -> 4× -> 16×`) Beating 24L Folded ViT Outright:**
+   - Restoring fused FlashAttention (`SDPA`) slashed `late_attn` (`BS=4`) by **-82.3%** (`60.53 ms -> 10.82 ms`) and cut peak training VRAM by **-53.5%** (`11,281 MB -> 5,248 MB`).
+   - **`4:1 SATA Refresh-4 (Folded)`** (`routing_refresh_every=4`, refreshing at Blocks `8, 12, 16, 20`) delivers the **sweet spot**: it cuts Moran's I + routing overhead **4×** (`13.81 ms -> 3.49 ms` at `BS=4`), runs at **`11.61 ms/img`** (`86.1 img/s`) — **faster than `Prithvi 24L LoRA (Folded Weights)` (`11.82 ms/img`, `84.6 img/s`)** — while recovering **+0.85 pp** Burn IoU over static Block-8 caching (`0.6444 -> 0.6529`), outperforming Random Merge (`+0.68 pp`) and `Prithvi-12L Distilled` (`+0.55 pp`), and achieving the **highest Pixel Accuracy (`96.83%`)** and **lowest Peak Train VRAM (`4,970 MB`, `-17.6%` vs Baseline LoRA)**.
+   - **`4:1 SATA Cached (Folded)`** (`1×` static Block-8 reuse) pushes speed further to **`10.97 ms/img`** (`91.1 img/s`, **-7.2% faster** than `Prithvi 24L LoRA (Folded Weights)`), at a Burn IoU of `0.6444`.
+   - **`4:1 SATA Dynamic (Folded)`** (`16×` per-block) maximizes SATA accuracy at **`0.6593` Burn IoU** (`14.04 ms/img` folded, `1.52×` faster than unmerged LoRA).
+3. **Depth Distillation Remains the Fastest High-Throughput Pareto Point (`Prithvi-12L Distilled`):** Pruning depth `24 -> 12` blocks via KL + feature MSE distillation from `Prithvi LoRA r=8` achieves **0.6474 Burn IoU** (`96.74%` pixel accuracy) — outperforming `ResNet-18` (`0.6365`), `ResNet-18 KD` (`0.5990`), and `UNet` (`0.5996`) — while running at **`6.61 ms/img` (`BS=1`) / `6.11 ms/img` (`BS=4`, `163.7 img/s`)**: **`1.93×` faster** than `Prithvi 24L LoRA (Folded Weights)`, **`3.50×` faster** than `Prithvi LoRA r=8 (Unmerged)`, and **`2.54×` faster** than `UNet`.
+4. **Presentation Figures Generated:**
    - `results/plots/slide2_pixel_accuracy_map.png` (Scene 155 pixel-level `TP`/`FP`/`FN`/`TN` comparison across ResNet-18, Prithvi-12L Distilled, Prithvi LoRA r=8, and 4:1 SATA + TopoLoRA)
    - `results/plots/slide4_patch_morans_i_visualization.png` (Scene 29 $32\times 32$ patch grid, Block 8 Local Moran's I heatmap, and Set B vs Set A routing overlay)
