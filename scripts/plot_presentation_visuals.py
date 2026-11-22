@@ -251,25 +251,25 @@ def capture_block8_morans_and_split(
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Capture Block 8 Local Moran's I (32x32) and Set B mask (32x32) during forward pass."""
     captured: Dict[str, np.ndarray] = {}
-    orig_merge = sata_mod.multi_partition_bipartite_merge
+    orig_routing = sata_mod.build_sata_routing
 
-    def spy_merge(h_spatial, s, keep_B=256, merge_ratio=4, random_matching=False):
-        h_B, h_merged, idx_B, idx_anchor, idx_src, best_j = orig_merge(
+    def spy_routing(h_spatial, s, keep_B=256, merge_ratio=4, random_matching=False):
+        full_dst_idx, full_inv_counts, num_reduced_total = orig_routing(
             h_spatial=h_spatial, s=s, keep_B=keep_B, merge_ratio=merge_ratio, random_matching=random_matching
         )
         if "morans_i" not in captured:
             captured["morans_i"] = s[0].detach().cpu().numpy().reshape(32, 32)
-            mask_B = np.zeros(1024, dtype=np.float32)
-            mask_B[idx_B[0].detach().cpu().numpy()] = 1.0
-            captured["is_set_b"] = mask_B.reshape(32, 32)
-        return h_B, h_merged, idx_B, idx_anchor, idx_src, best_j
+            # In full_dst_idx, index 0 is CLS, indices 1..keep_B are Set B, indices > keep_B are Set A buckets
+            spatial_dst = full_dst_idx[0, 1:].detach().cpu().numpy()
+            captured["is_set_b"] = (spatial_dst <= keep_B).astype(np.float32).reshape(32, 32)
+        return full_dst_idx, full_inv_counts, num_reduced_total
 
-    sata_mod.multi_partition_bipartite_merge = spy_merge
+    sata_mod.build_sata_routing = spy_routing
     try:
         with torch.no_grad():
             _ = sata_model(img_tensor.unsqueeze(0).to(device))
     finally:
-        sata_mod.multi_partition_bipartite_merge = orig_merge
+        sata_mod.build_sata_routing = orig_routing
 
     return captured["morans_i"], captured["is_set_b"]
 

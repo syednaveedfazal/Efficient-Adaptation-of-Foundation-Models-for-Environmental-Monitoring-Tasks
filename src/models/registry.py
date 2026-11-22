@@ -58,6 +58,7 @@ MODEL_REGISTRY: dict = {
     # Unified Multi-Merge SATA + TopoLoRA
     "prithvi_fcn_sata_topolora":        PrithviFCNSataTopoLoRASegmentor,
     "prithvi_fcn_sata_topolora_random": PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_cached": PrithviFCNSataTopoLoRASegmentor,
     # Lightweight CNN & depth-distilled Prithvi students
     "resnet18_fcn_scratch":             ResNet18FCNSegmentor,
     "resnet18_fcn_distill":             ResNet18FCNSegmentor,

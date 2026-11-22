@@ -24,17 +24,41 @@ def _load_prithvi_mae_module():
     return mod
 
 
+_NBR_INV_CACHE: dict = {}
+
+
+def _get_nbr_inv(H: int, W: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+    """Return cached 1 / (8-neighbor count) tensor of shape (1, 1, H, W) on target device/dtype."""
+    key = (H, W, device, dtype)
+    cached = _NBR_INV_CACHE.get(key)
+    if cached is None:
+        ones = torch.ones((1, 1, H, W), device=device, dtype=torch.float32)
+        nbr_cnt = F.avg_pool2d(ones, kernel_size=3, stride=1, padding=1, divisor_override=1) - 1.0
+        cached = (1.0 / nbr_cnt).to(dtype=dtype)
+        _NBR_INV_CACHE[key] = cached
+    return cached
+
+
+def _autocast_work_dtype(t: torch.Tensor) -> torch.dtype:
+    """Return active CUDA autocast dtype (e.g. float16/bfloat16) when autocast is enabled, else t.dtype."""
+    if t.is_cuda:
+        try:
+            if torch.is_autocast_enabled("cuda"):
+                return torch.get_autocast_dtype("cuda")
+        except TypeError:
+            if torch.is_autocast_enabled():
+                return torch.get_autocast_gpu_dtype()
+    return t.dtype
+
+
 def compute_morans_i(
     h_spatial: torch.Tensor,
     grid_size: Optional[Tuple[int, int]] = None,
 ) -> torch.Tensor:
     """
     Computes 8-neighbor multi-channel spatial autocorrelation (Local Moran's I cosine form)
-    directly on the 2D patch grid without extracting explicit (N, N) attention maps.
-
-    Using full D-dimensional L2-normalized pre-LayerNorm features over the 3x3 Moore
-    neighborhood preserves FlashAttention (SDPA) and avoids LayerNorm channel-mean collapse
-    and minority-class magnitude bias.
+    directly on the 2D patch grid in active autocast precision (FP16 under AMP) without
+    extracting explicit (N, N) attention maps.
 
     Args:
         h_spatial: (B, N, D) pre-LayerNorm spatial token representations on an H x W grid.
@@ -54,22 +78,95 @@ def compute_morans_i(
     else:
         H, W = grid_size
 
-    # L2-normalize across all D channels and reshape to (B, D, H, W)
-    u = F.normalize(h_spatial.float(), p=2, dim=-1)
+    # Use active autocast dtype (FP16/BF16) on GPU to halve memory bandwidth for 3x3 pooling
+    work_dtype = _autocast_work_dtype(h_spatial)
+    h_work = h_spatial if h_spatial.dtype == work_dtype else h_spatial.to(work_dtype)
+
+    # L2-normalize across all D channels in work_dtype and reshape to (B, D, H, W)
+    eps = 1e-4 if work_dtype == torch.float16 else 1e-6
+    u = F.normalize(h_work, p=2, dim=-1, eps=eps)
     u_grid = u.transpose(1, 2).reshape(B, D, H, W)
 
-    # Exact 8-neighbor spatial lag (3x3 Moore window excluding center token)
+    # Exact 8-neighbor spatial lag (3x3 Moore window excluding center token) with cached inverse counts
     sum_3x3 = F.avg_pool2d(u_grid, kernel_size=3, stride=1, padding=1, divisor_override=1)
-    ones = torch.ones((1, 1, H, W), device=u_grid.device, dtype=u_grid.dtype)
-    nbr_count = F.avg_pool2d(ones, kernel_size=3, stride=1, padding=1, divisor_override=1) - 1.0
-    u_lag = (sum_3x3 - u_grid) / nbr_count
+    inv_nbr = _get_nbr_inv(H, W, u_grid.device, u_grid.dtype)
+    u_lag = (sum_3x3 - u_grid) * inv_nbr
 
-    # Mean cosine similarity between each token and its 8 immediate spatial neighbors
-    I_val = (u_grid * u_lag).sum(dim=1).reshape(B, N)
+    # Mean cosine similarity between each token and its 8 immediate spatial neighbors (accumulate in fp32)
+    I_val = (u_grid * u_lag).sum(dim=1, dtype=torch.float32).reshape(B, N)
 
     # Standardize across spatial tokens per image
     s = (I_val - I_val.mean(dim=-1, keepdim=True)) / (I_val.std(dim=-1, keepdim=True) + 1e-6)
-    return s.to(h_spatial.dtype)
+    return s.to(work_dtype)
+
+
+def build_sata_routing(
+    h_spatial: torch.Tensor,
+    s: torch.Tensor,
+    keep_B: int = 256,
+    merge_ratio: int = 4,
+    random_matching: bool = False,
+) -> Tuple[torch.Tensor, torch.Tensor, int]:
+    """
+    Build a unified (1 + N_spatial) routing index and inverse-count weight vector for
+    fast 1-op scatter_add_ merging and 1-op gather unmerging (including CLS at index 0).
+
+    Returns:
+        full_dst_idx: (B, 1 + N_spatial) long indices in [0, 1 + keep_B + M_anchors - 1].
+        full_inv_counts: (B, 1 + keep_B + M_anchors, 1) inverse cluster counts for exact averaging.
+        num_reduced_total: int = 1 + keep_B + M_anchors (e.g. 449).
+    """
+    B, N_spatial, C = h_spatial.shape
+    N_A = ((N_spatial - keep_B) // merge_ratio) * merge_ratio
+    keep_B = N_spatial - N_A
+    M_anchors = N_A // merge_ratio
+    N_src = N_A - M_anchors
+    num_reduced_spatial = keep_B + M_anchors
+    num_reduced_total = 1 + num_reduced_spatial
+
+    with torch.no_grad():
+        sorted_idx = torch.argsort(s, dim=-1, descending=True)
+        idx_A = sorted_idx[:, :N_A]
+        idx_B = sorted_idx[:, N_A:]
+
+        idx_anchor = idx_A[:, 0::merge_ratio]
+        idx_src = torch.cat(
+            [idx_A[:, r::merge_ratio] for r in range(1, merge_ratio)],
+            dim=1,
+        )
+
+        if random_matching:
+            best_j = torch.randint(0, M_anchors, (B, N_src), device=h_spatial.device)
+        else:
+            work_dtype = _autocast_work_dtype(h_spatial)
+            h_det = h_spatial.detach()
+            if h_det.dtype != work_dtype:
+                h_det = h_det.to(work_dtype)
+            anchor_feat = torch.gather(h_det, 1, idx_anchor.unsqueeze(-1).expand(-1, -1, C))
+            src_feat = torch.gather(h_det, 1, idx_src.unsqueeze(-1).expand(-1, -1, C))
+            eps = 1e-4 if work_dtype == torch.float16 else 1e-6
+            src_norm = F.normalize(src_feat, p=2, dim=-1, eps=eps)
+            anchor_norm = F.normalize(anchor_feat, p=2, dim=-1, eps=eps)
+            S = torch.bmm(src_norm, anchor_norm.transpose(1, 2))
+            best_j = S.argmax(dim=-1)
+
+        # Build unified destination map full_dst_idx: index 0 -> 0 (CLS), spatial p+1 -> bucket + 1
+        full_dst_idx = torch.zeros((B, 1 + N_spatial), device=h_spatial.device, dtype=torch.long)
+        b_buckets = torch.arange(1, 1 + keep_B, device=h_spatial.device, dtype=torch.long).unsqueeze(0).expand(B, -1)
+        a_buckets = torch.arange(1 + keep_B, num_reduced_total, device=h_spatial.device, dtype=torch.long).unsqueeze(0).expand(B, -1)
+        full_dst_idx.scatter_(1, idx_B + 1, b_buckets)
+        full_dst_idx.scatter_(1, idx_anchor + 1, a_buckets)
+        full_dst_idx.scatter_(1, idx_src + 1, best_j + (1 + keep_B))
+
+        counts = torch.zeros((B, num_reduced_total), device=h_spatial.device, dtype=torch.float32)
+        counts.scatter_add_(
+            1,
+            full_dst_idx,
+            torch.ones((B, 1 + N_spatial), device=h_spatial.device, dtype=torch.float32),
+        )
+        full_inv_counts = (1.0 / counts.clamp_min_(1.0)).unsqueeze(-1).to(h_spatial.dtype)
+
+    return full_dst_idx, full_inv_counts, num_reduced_total
 
 
 def multi_partition_bipartite_merge(
@@ -175,6 +272,7 @@ class SataMultiMergeBlock(nn.Module):
         keep_B: int = 256,
         merge_ratio: int = 4,
         scoring: str = "morans_i",
+        routing_cache: Optional[dict] = None,
     ):
         super().__init__()
         if scoring not in ("morans_i", "random"):
@@ -183,6 +281,7 @@ class SataMultiMergeBlock(nn.Module):
         self.keep_B = keep_B
         self.merge_ratio = merge_ratio
         self.scoring = scoring
+        self._routing_cache = routing_cache
 
     def __getattr__(self, name: str):
         try:
@@ -208,51 +307,44 @@ class SataMultiMergeBlock(nn.Module):
         # ── 1. Fused Self-Attention (SDPA / FlashAttention preserved) ──────
         x = x + self.block.drop_path1(self.block.ls1(self.block.attn(self.block.norm1(x))))
 
-        # ── 2. 8-Neighbor Spatial Autocorrelation & Multi-Partition Merging ─
+        # ── 2. 8-Neighbor Spatial Autocorrelation & Unified Routing ────────
         x_spatial_pre = x[:, 1:, :]
         h = self.block.norm2(x)
-        h_cls = h[:, :1, :]
         h_spatial = h[:, 1:, :]
 
-        with torch.no_grad():
-            if self.scoring == "morans_i":
-                s = compute_morans_i(x_spatial_pre.detach())  # (B, N_spatial)
-            else:
-                B_sz, N_spatial, _ = h_spatial.shape
-                s = torch.randn(B_sz, N_spatial, device=x.device, dtype=h_spatial.dtype)
+        plan = self._routing_cache.get("plan") if self._routing_cache is not None else None
+        if plan is None:
+            with torch.no_grad():
+                if self.scoring == "morans_i":
+                    s = compute_morans_i(x_spatial_pre.detach())  # (B, N_spatial)
+                else:
+                    B_sz, N_spatial_sz, _ = h_spatial.shape
+                    s = torch.randn(B_sz, N_spatial_sz, device=x.device, dtype=h_spatial.dtype)
 
-        h_B, h_merged, idx_B, idx_anchor, idx_src, best_j = multi_partition_bipartite_merge(
-            h_spatial=h_spatial,
-            s=s,
-            keep_B=self.keep_B,
-            merge_ratio=self.merge_ratio,
-            random_matching=(self.scoring == "random"),
-        )
+                full_dst_idx, full_inv_counts, num_reduced_total = build_sata_routing(
+                    h_spatial=h_spatial,
+                    s=s,
+                    keep_B=self.keep_B,
+                    merge_ratio=self.merge_ratio,
+                    random_matching=(self.scoring == "random"),
+                )
+            plan = (full_dst_idx, full_inv_counts, num_reduced_total)
+            if self._routing_cache is not None:
+                self._routing_cache["plan"] = plan
+        else:
+            full_dst_idx, full_inv_counts, num_reduced_total = plan
 
-        # Assemble compressed sequence entering FFN: [CLS, Set B, Merged Set A]
-        h_reduced = torch.cat([h_cls, h_B, h_merged], dim=1)  # (B, 1 + keep_B + M_anchors, C)
+        # Fast 1-op count-weighted scatter_add_ merge (CLS at 0, Set B at 1..keep_B, merged Set A at keep_B+1..)
+        full_dst_exp = full_dst_idx.unsqueeze(-1).expand(-1, -1, C)
+        h_reduced = torch.zeros((B, num_reduced_total, C), device=h.device, dtype=h.dtype)
+        h_reduced.scatter_add_(1, full_dst_exp, h)
+        h_reduced = h_reduced * full_inv_counts.to(h.dtype)
 
         # ── 3. Heavy FFN / MLP Execution (with FFN-Only LoRA) ──────────────
         y_reduced = self.block.mlp(h_reduced)
 
-        # ── 4. Spatial Unmerging / Feature Broadcast ───────────────────────
-        num_B = h_B.shape[1]
-        y_cls = y_reduced[:, :1, :]
-        y_B = y_reduced[:, 1 : 1 + num_B, :]
-        y_merged = y_reduced[:, 1 + num_B :, :]  # (B, M_anchors, C)
-
-        # Broadcast anchor FFN outputs to matched source tokens
-        best_j_expanded = best_j.unsqueeze(-1).expand(-1, -1, C)
-        y_anchor = y_merged
-        y_src = torch.gather(y_merged, 1, best_j_expanded)
-
-        # Reconstruct full spatial feature map (B, N_spatial, C)
-        y_spatial = torch.zeros(B, N_spatial, C, device=x.device, dtype=y_reduced.dtype)
-        y_spatial.scatter_(1, idx_B.unsqueeze(-1).expand(-1, -1, C), y_B)
-        y_spatial.scatter_(1, idx_anchor.unsqueeze(-1).expand(-1, -1, C), y_anchor)
-        y_spatial.scatter_(1, idx_src.unsqueeze(-1).expand(-1, -1, C), y_src)
-
-        y_full = torch.cat([y_cls, y_spatial], dim=1)  # (B, N_total, C)
+        # ── 4. Fast 1-op Spatial Unmerging / Broadcast via Coalesced Gather ─
+        y_full = torch.gather(y_reduced, 1, full_dst_exp)
 
         # ── 5. Residual Connection & LayerScale ───────────────────────────
         x = x + self.block.drop_path2(self.block.ls2(y_full))
@@ -324,6 +416,7 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         randomized: bool = False,
         adaptation: str = "lora",
         scoring: str = "morans_i",
+        reuse_routing: bool = False,
         **kwargs,
     ):
         super().__init__()
@@ -332,6 +425,8 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         self.start_block = start_block
         self.adaptation = adaptation
         self.scoring = scoring
+        self.reuse_routing = bool(reuse_routing)
+        self._routing_cache: Optional[dict] = {} if self.reuse_routing else None
 
         # ── 1. Load Prithvi backbone ──────────────────────────────────────
         prithvi_mod = _load_prithvi_mae_module()
@@ -382,9 +477,10 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         for i in range(self.start_block, num_blocks):
             self.encoder.blocks[i] = SataMultiMergeBlock(
                 self.encoder.blocks[i],
-                keep_B      = self.keep_B,
-                merge_ratio = self.merge_ratio,
-                scoring     = self.scoring,
+                keep_B        = self.keep_B,
+                merge_ratio   = self.merge_ratio,
+                scoring       = self.scoring,
+                routing_cache = self._routing_cache,
             )
 
         # ── 4. Spatial Conv Adapter (Depthwise 3x3 + Pointwise 1x1) ───────
@@ -460,7 +556,11 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         Returns:
             (B, num_classes, 512, 512) segmentation logits.
         """
+        if self._routing_cache is not None:
+            self._routing_cache.clear()
         feats = self.encoder.forward_features(x)
+        if self._routing_cache is not None:
+            self._routing_cache.clear()
         final_feat = [feats[23]]
         spatial_feat = self.encoder.prepare_features_for_image_model(final_feat)[0]
         refined_feat = self.spatial_adapter(spatial_feat)

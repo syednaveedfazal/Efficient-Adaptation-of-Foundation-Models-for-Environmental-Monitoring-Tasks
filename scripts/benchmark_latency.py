@@ -110,6 +110,40 @@ def build_benchmark_models():
                 randomized=True,
             ).fold_lora_for_inference(),
         ),
+        (
+            "prithvi_fcn_sata_topolora_cached",
+            "Prithvi 4:1 SATA Cached (SDPA)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                reuse_routing=True,
+                randomized=True,
+            ),
+        ),
+        (
+            "prithvi_fcn_sata_topolora_cached_folded",
+            "Prithvi 4:1 SATA Cached (Folded)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                reuse_routing=True,
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
     ]
 
 
@@ -276,6 +310,7 @@ def benchmark_vit_breakdown(
 
     orig_moran = sata_mod.compute_morans_i
     orig_merge = sata_mod.multi_partition_bipartite_merge
+    orig_routing = sata_mod.build_sata_routing
 
     def timed_moran(*args, **kwargs):
         s_ev = torch.cuda.Event(enable_timing=True)
@@ -296,9 +331,19 @@ def benchmark_vit_breakdown(
         buckets["bipartite_merge"].append((s_ev, e_ev))
         return out
 
+    def timed_routing(*args, **kwargs):
+        s_ev = torch.cuda.Event(enable_timing=True)
+        e_ev = torch.cuda.Event(enable_timing=True)
+        s_ev.record()
+        out = orig_routing(*args, **kwargs)
+        e_ev.record()
+        buckets["bipartite_merge"].append((s_ev, e_ev))
+        return out
+
     if is_sata:
         sata_mod.compute_morans_i = timed_moran
         sata_mod.multi_partition_bipartite_merge = timed_merge
+        sata_mod.build_sata_routing = timed_routing
 
     try:
         with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16):
@@ -343,6 +388,7 @@ def benchmark_vit_breakdown(
         if is_sata:
             sata_mod.compute_morans_i = orig_moran
             sata_mod.multi_partition_bipartite_merge = orig_merge
+            sata_mod.build_sata_routing = orig_routing
 
     summary = {k: round(statistics.mean(v), 3) if v else 0.0 for k, v in totals_ms.items()}
     summary["late_norm_and_other_ms"] = round(
@@ -408,6 +454,8 @@ def main():
             "prithvi_fcn_lora_r8",
             "prithvi_fcn_sata_topolora",
             "prithvi_fcn_sata_topolora_folded",
+            "prithvi_fcn_sata_topolora_cached",
+            "prithvi_fcn_sata_topolora_cached_folded",
         ) and device.type == "cuda":
             report["vit_stage_breakdown"][key] = {
                 f"bs_{bs}": benchmark_vit_breakdown(
