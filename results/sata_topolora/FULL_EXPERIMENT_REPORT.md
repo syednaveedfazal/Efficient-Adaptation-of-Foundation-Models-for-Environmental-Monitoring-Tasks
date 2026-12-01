@@ -109,7 +109,29 @@ We ran a **complete `2 × 2` ablation** isolating (i) **Teacher type** (raw froz
 
 ---
 
-## 7. Master Summary Table — All Experiments (`10%` Label Budget, `seed=42`, `NVIDIA A40`)
+## 7. Phase 6: Exp 1B — Persistent Attn+FFN SATA + Unfrozen Attn LoRA + MLERP (`Refresh-4`, `Blocks 8–23`)
+
+To break past FFN-only SATA's `~12%` Amdahl ceiling *and* eliminate the `-2.62 pp` penalty from freezing Self-Attention in `TopoLoRA`, **Exp 1B** compresses **both Self-Attention and MLP persistently across 4-block spans** (`[8..11], [12..15], [16..19], [20..23]` at `449` tokens, cutting analytical encoder GFLOPs **`-39.8%`** from `722.36 → 434.79` and removing `16×` per-block merge/unmerge overhead), unfreezes `attn.qkv` / `attn.proj` LoRA (`6.04M` trainable params, `1.95%`), applies **Delta-Residual Unmerge**, and adds **`ToFu` MLERP** norm-preserving aggregation + **`log(counts)` proportional attention**.
+
+1. **Step 0 Pre-Flight & `tau_size` Catch (`step0_preflight_exp1b.json`, zero retraining on `0.6792` Folded 24L):**
+   - **Delta-Residual Unmerge (`+2.39 pp`):** Replacing `replace` (`0.6363`) with `delta` (`x_span_in + gather(x_reduced - x_reduced_in)`) jumped zero-shot Burn IoU to **`0.6602`** (`8.39 ms/img` `BS=4`).
+   - **MLERP + Proportional Attention (`+0.68 pp`):** Lifted post-hoc `4:1` Attn+FFN Burn IoU to **`0.6670`** (`80.97%` Burn Recall, **`8.81 ms/img` `BS=4`**, `443.75` uniform GFLOPs).
+   - **Sequential `tau_size` Diagnostic Bug Caught:** Multi-partition batch `tau_size > 0` caused same-round token dogpiling onto unused anchors (`global_max_cluster_size` rose `25 → 43 → 55` at `tau=0.10/0.25`) and hurt Burn IoU (`0.6641 → 0.6537`), whereas natural cosine matching (`tau_size=0.0`) remained balanced (`mean max = 19.62`); therefore `tau_size=0.0` was kept for retraining.
+
+2. **Retrained Exp 1B Ablation Ladder (`10%` Split, `seed=42`, `NVIDIA A40`):**
+
+| Experiment Step | Attn+FFN Span + Unfrozen Attn LoRA | `MLERP` | `Prop Attn` (`log s_j`) | Uniform Fwd GFLOPs | Peak Train VRAM | `BS=1 / BS=4` Latency (Folded) | Burn IoU ↑ | Burn Dice ↑ | Mean IoU ↑ | Pixel Acc ↑ |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| *Previous: FFN-Only Refresh-4 (Folded)* | ✗ (`attn=1,025`) | ✗ | ✗ | 577.78 | 4,970 MB | 14.27 / 11.61 ms | 0.6529 | 0.7703 | 0.8088 | 96.83% |
+| **Step 1 — Ablation A (`sata_attn_ffn`)** | **✓** (`449` tokens) | ✗ | ✗ | 444.83 | **4,348 MB** | 11.42 / **8.74 ms** *(NoProp ref)* | 0.6593 | 0.7766 | 0.8120 | 96.82% |
+| **Step 2 — Ablation B (`+MLERP`)** | **✓** | **✓** | ✗ | **444.83** | **4,348 MB** | **11.42 / 8.74 ms** (`114.4 img/s`) | **0.6669** | 0.7838 | 0.8169 | **97.02%** |
+| **Step 3 — Full Exp 1B (`+Prop Attn`)** | **✓** | **✓** | **✓** | **444.83** | **4,348 MB** | **12.19 / 9.00 ms** (`111.2 img/s`) | **0.6681** | **0.7841** | **0.8171** | 96.95% |
+
+- **Best overall 24L Pareto breakthrough:** **Full Exp 1B (`prithvi_fcn_sata_attn_ffn_exp1b`)** achieves **`0.6681` Burn IoU** (`0.8171` Mean IoU — within **`-0.46 pp`** of full `Prithvi LoRA r=8`), **`-39.1%` uniform GFLOPs (`444.83` vs. `730.41`)**, **`-27.9%` Peak Train VRAM (`4,348 MB` vs. `6,029 MB` — lowest 24L training VRAM in the project)**, and runs at **`9.00 ms/img` (`BS=4`, `111.2 img/s`, `-23.0%` faster than Folded 24L)**; disabling `proportional_attn` (**Ablation B**) pushes speed further to **`8.74 ms/img` (`BS=4`, `114.4 img/s`, `11.42 ms/img` `BS=1`)** with **`0.6669` Burn IoU** and **`97.02%` Pixel Accuracy**.
+
+---
+
+## 8. Master Summary Table — All Experiments (`10%` Label Budget, `seed=42`, `NVIDIA A40`)
 
 *Legend: `Fwd GFLOPs` = uniform `2 × MAC` forward GFLOPs from `FlopCounterMode` (analytic fallback marked `†`); `Train GFLOPs` = `flops.py` student `fwd + bwd` (note: online KD runs also incur `+728` GFLOPs/step for the frozen 24L teacher forward pass); `*` = folded-weight deployment equivalent of the corresponding LoRA checkpoint.*
 
@@ -140,8 +162,12 @@ We ran a **complete `2 × 2` ablation** isolating (i) **Teacher type** (raw froz
 | 23 | **Distillation (CNN)** | `ResNet-18 FCN (KD from LoRA r=8)` | 13.76M / 13.76M | **56.23** | — | 2,471 | **2.76** | **2.00** | **499.0** | 0.5990 | 0.7220 | 0.7794 | 96.36% |
 | 24 | **Distillation (12L)** | `Prithvi-12L Base-KD (LoRA r=8)` | **3.93M** / 156.66M | **369.23*** | **739.16** | **4,537** | **6.61*** | **6.11*** | **163.7*** | 0.6144 | 0.7386 | 0.7879 | 96.51% |
 | 25 | **Distillation (12L)** | `Prithvi-12L Base-KD (LoRA r=32 + LN)` | 8.70M / 161.38M | **369.23*** | **739.16** | 4,649 | **6.61*** | **6.11*** | **163.7*** | 0.6256 | 0.7487 | 0.7943 | 96.69% |
-| 26 | **Distillation (12L)** | `Prithvi-12L Distilled (Full-FT, LoRA T.)` | 155.09M / 155.09M | **369.23** | 1,100.34 | 6,279 | **6.61** | **6.11** | **163.7** | 0.6474 | **0.7702** | 0.8055 | 96.74% |
-| 27 | **Distillation (12L)** | `Prithvi-12L Distilled (LoRA r=32 + LN)` | 8.70M / 161.38M | **369.23*** | **739.16** | 4,734 | **6.61*** | **6.11*** | **163.7*** | **0.6475** | 0.7698 | **0.8059** | **96.83%** |
+| 26 | **Distillation (12L)** | `Prithvi-12L Distilled (Full-FT, LoRA T.)` | 155.09M / 155.09M | **369.23** | 1,100.34 | 6,279 | **6.54** | **6.11** | **163.7** | 0.6474 | **0.7702** | 0.8055 | 96.74% |
+| 27 | **Distillation (12L)** | `Prithvi-12L Distilled (LoRA r=32 + LN)` | 8.70M / 161.38M | **369.23*** | **739.16** | 4,734 | **6.54*** | **6.11*** | **163.7*** | 0.6475 | 0.7698 | 0.8059 | 96.83% |
+| 28 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 1: Persistent Ref-4 Mean (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | **11.42*** | **8.74*** | **114.4*** | 0.6593 | 0.7766 | 0.8120 | 96.82% |
+| 29 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 2: Persistent Ref-4 +MLERP (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | **11.42** | **8.74** | **114.4** | **0.6669** | 0.7838 | 0.8169 | **97.02%** |
+| 30 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | 12.19 | **9.00** | **111.2** | **0.6681** | **0.7841** | **0.8171** | 96.95% |
+| 31 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (SDPA)` | 6.04M / 309.92M | 448.86 | 886.38 | **4,348** | 24.04 | 15.41 | 64.9 | **0.6681** | **0.7841** | **0.8171** | 96.95% |
 
 ### Additional Label-Budget Scaling Results (`seed=42`, `1%` / `25%` / `100%`)
 
@@ -155,10 +181,10 @@ We ran a **complete `2 × 2` ablation** isolating (i) **Teacher type** (raw froz
 
 ---
 
-## 8. Final Practical Recommendations
+## 9. Final Practical Recommendations
 
-- **Maximum Accuracy (`0.6727` Burn IoU):** Deploy **`Prithvi 24L LoRA (Folded Weights)`** — folding PEFT weights gives a free **`1.80×–2.05×` speedup** (`12.00 ms/img` at `BS=4`) with **`0.00 pp`** IoU loss.
-- **Zero-Retraining Speedup Beyond Folded 24L (`10.60–11.78 ms/img`):** Stack **Post-Hoc SATA** onto folded `Prithvi LoRA r=8` — `2:1 Refresh-4` retains **`0.6650`** Burn IoU (`-0.78 pp`), while `4:1 Cached` hits **`10.60 ms/img`** (`94.3 img/s`, **`-11.6%`** faster than Folded 24L) at `0.6514` Burn IoU (`+9.36 pp` above random merging).
-- **Lowest Training VRAM Without Losing 24L Depth (`4,970 MB`):** Train with **`4:1 SATA + TopoLoRA (Refresh-4)`** (`0.6529` Burn IoU, `96.83%` Pixel Acc, `11.61 ms/img` folded) or **`Dynamic 16×`** (`0.6593` Burn IoU, `5,248 MB`).
-- **Best Real-Time High-Throughput ViT (`6.11 ms/img`, `163.7 img/s`, `1.93×` faster than Folded 24L):** Deploy **`Prithvi-12L Distilled (LoRA r=32 + LN, folded)`** — matches `12L Full-FT` (**`0.6475`** Burn IoU, **`96.83%`** Pixel Acc) while slashing trainable params by **`-94.4%`**, student training GFLOPs by **`-32.8%`**, and peak training VRAM by **`-24.6%`** (`4,734 MB`).
+- **Best Accuracy-Efficiency 24L ViT (`0.6681` Burn IoU at `9.00 ms/img`):** Deploy **Exp 1B (`4:1 Persistent Attn+FFN Refresh-4 + MLERP + PropAttn`, Folded)** — recovers within **`0.46 pp`** of full unmerged `Prithvi LoRA r=8` (`0.6727`), cuts uniform GFLOPs by **`-39.1%`** (`444.83`), runs **`23%` faster** than Folded 24L (`9.00` vs. `11.68 ms/img` at `BS=4`, or **`8.74 ms/img` / `114.4 img/s`** at `0.6669` IoU without `PropAttn`), and uses **`-27.9%` less training VRAM (`4,348 MB`)**.
+- **Maximum Accuracy Baseline (`0.6727` Burn IoU):** Deploy **`Prithvi 24L LoRA (Folded Weights)`** — `12.57 ms/img` (`BS=1`) / `11.68 ms/img` (`BS=4`).
+- **Zero-Retraining Speedup Beyond Folded 24L (`8.81 ms/img`):** Apply **Step 0 Post-Hoc Persistent `4:1` Attn+FFN (`Refresh-4 + Delta + MLERP + PropAttn`)** directly to a folded `Prithvi LoRA r=8` checkpoint — reaches **`0.6670` Burn IoU** (`8.81 ms/img`, `113.5 img/s` at `BS=4`) with zero retraining.
+- **Best Real-Time High-Throughput ViT (`6.11 ms/img`, `163.7 img/s`, `1.91×` faster than Folded 24L):** Deploy **`Prithvi-12L Distilled (LoRA r=32 + LN, folded)`** — matches `12L Full-FT` (**`0.6475`** Burn IoU, `96.83%` Pixel Acc) with `-94.4%` fewer trainable params and `4,734 MB` peak train VRAM.
 - **Ultra-Low-Compute Edge Deployment (`2.00 ms/img`, `499 img/s`, `13.5M` params):** **`ResNet-18 FCN (Scratch)`** (`0.6365` Burn IoU) — avoid cross-architecture ViT→CNN KD (`0.5990`).

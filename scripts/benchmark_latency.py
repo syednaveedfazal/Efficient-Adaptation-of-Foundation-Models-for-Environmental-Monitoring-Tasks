@@ -178,6 +178,75 @@ def build_benchmark_models():
                 randomized=True,
             ).fold_lora_for_inference(),
         ),
+        (
+            "prithvi_fcn_sata_attn_ffn_exp1b",
+            "Prithvi Exp 1B Attn+FFN Ref-4 (SDPA)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                routing_refresh_every=4,
+                persistent_attn_ffn=True,
+                freeze_attn_lora=False,
+                use_mlerp=True,
+                tau_size=0.0,
+                proportional_attn=True,
+                unmerge_mode="delta",
+                randomized=True,
+            ),
+        ),
+        (
+            "prithvi_fcn_sata_attn_ffn_exp1b_folded",
+            "Prithvi Exp 1B Attn+FFN Ref-4 (Folded)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                routing_refresh_every=4,
+                persistent_attn_ffn=True,
+                freeze_attn_lora=False,
+                use_mlerp=True,
+                tau_size=0.0,
+                proportional_attn=True,
+                unmerge_mode="delta",
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
+        (
+            "prithvi_fcn_sata_attn_ffn_exp1b_noprop_folded",
+            "Prithvi Exp 1B Ref-4 NoProp (Folded)",
+            "lora",
+            PrithviFCNSataTopoLoRASegmentor(
+                weights_path="",
+                num_classes=2,
+                keep_B=256,
+                merge_ratio=4,
+                start_block=8,
+                lora_rank=8,
+                lora_alpha=8,
+                bottleneck_channels=256,
+                routing_refresh_every=4,
+                persistent_attn_ffn=True,
+                freeze_attn_lora=False,
+                use_mlerp=True,
+                tau_size=0.0,
+                proportional_attn=False,
+                unmerge_mode="delta",
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
     ]
 
 
@@ -338,7 +407,7 @@ def benchmark_vit_breakdown(
             attach(blk.mlp, "early_mlp")
         else:
             attach(blk, "late_block_total", record_start_to=late_block_starts if is_sata else None)
-            inner = blk.block if is_sata else blk
+            inner = blk.block if hasattr(blk, "block") else blk
             attach(inner.attn, "late_attn")
             attach(inner.mlp, "late_mlp", record_end_to=mlp_ends if is_sata else None)
 
@@ -492,11 +561,14 @@ def main():
             "prithvi_fcn_sata_topolora_cached_folded",
             "prithvi_fcn_sata_topolora_refresh4",
             "prithvi_fcn_sata_topolora_refresh4_folded",
+            "prithvi_fcn_sata_attn_ffn_exp1b",
+            "prithvi_fcn_sata_attn_ffn_exp1b_folded",
+            "prithvi_fcn_sata_attn_ffn_exp1b_noprop_folded",
         ) and device.type == "cuda":
             report["vit_stage_breakdown"][key] = {
                 f"bs_{bs}": benchmark_vit_breakdown(
                     model,
-                    is_sata=key.startswith("prithvi_fcn_sata_topolora"),
+                    is_sata=key.startswith("prithvi_fcn_sata_"),
                     batch_size=bs,
                     device=device,
                 )

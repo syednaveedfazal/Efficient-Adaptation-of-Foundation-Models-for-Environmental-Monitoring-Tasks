@@ -6,6 +6,8 @@ import src.models.sata_topolora as sata_mod
 from src.models.sata_topolora import (
     compute_morans_i,
     build_sata_routing,
+    merge_tokens_mlerp,
+    unmerge_tokens,
     multi_partition_bipartite_merge,
     SataMultiMergeBlock,
     SpatialConvAdapter,
@@ -466,6 +468,109 @@ def test_sata_periodic_routing_refresh_every_4():
     assert len(model._routing_cache) == 0
     assert model.encoder.blocks[8].block.mlp.fc2.lora_B.default.weight.grad is not None
     assert model.encoder.blocks[20].block.mlp.fc2.lora_B.default.weight.grad is not None
+
+
+def test_mlerp_and_size_penalty_routing():
+    """Verify counts sum/Set B preservation, MLERP exactness on Set B + norm preservation, and tau_size effect."""
+    torch.manual_seed(7)
+    B, N_spatial, C = 2, 1024, 64
+    h_spatial = torch.randn(B, N_spatial, C)
+    # Create one dominant cluster direction in Set A so tau_size=0 creates a megacluster
+    h_spatial[:, :768, :] = h_spatial[:, :1, :] + 0.01 * torch.randn(B, 768, C)
+    x = torch.cat([torch.randn(B, 1, C), h_spatial], dim=1)
+    s = torch.linspace(1.0, -1.0, N_spatial).unsqueeze(0).expand(B, -1)
+
+    idx_0, inv_0, counts_0, n_red = build_sata_routing(
+        h_spatial, s, keep_B=256, merge_ratio=4, tau_size=0.0, return_counts=True
+    )
+    idx_t, inv_t, counts_t, n_red_t = build_sata_routing(
+        h_spatial, s, keep_B=256, merge_ratio=4, tau_size=0.25, return_counts=True
+    )
+    assert n_red == 449 and n_red_t == 449
+    assert torch.allclose(counts_0.sum(dim=1), torch.tensor([1025.0, 1025.0]))
+    assert torch.allclose(counts_t.sum(dim=1), torch.tensor([1025.0, 1025.0]))
+    assert (counts_0[:, 1:257] == 1.0).all()
+    assert (counts_t[:, 1:257] == 1.0).all()
+    assert counts_t.max().item() < counts_0.max().item(), (
+        f"Expected tau_size=0.25 to reduce max cluster size ({counts_t.max().item()} vs {counts_0.max().item()})"
+    )
+
+    x_mlerp = merge_tokens_mlerp(x, idx_t, inv_t, counts_t, n_red)
+    assert x_mlerp.shape == (B, 449, C)
+    # Verify CLS (bucket 0) and every unmerged Set B token (counts == 1 at idx 1..256) match exact input tokens
+    assert (x_mlerp[:, 0] - x[:, 0]).abs().max().item() < 1e-5
+    set_b_pos = torch.nonzero(idx_t[0, 1:] <= 256, as_tuple=False).squeeze(-1) + 1
+    set_b_buckets = idx_t[0, set_b_pos]
+    assert (x_mlerp[0, set_b_buckets] - x[0, set_b_pos]).abs().max().item() < 1e-5
+    # Test delta-residual unmerge preserves exact Set B identity
+    delta_out = unmerge_tokens(
+        x_mlerp * 2.0, idx_t, x_span_in=x, x_reduced_in=x_mlerp, unmerge_mode="delta"
+    )
+    assert delta_out.shape == x.shape and torch.isfinite(delta_out).all()
+    assert (delta_out[0, set_b_pos] - 2.0 * x[0, set_b_pos]).abs().max().item() < 1e-5
+
+
+def test_persistent_attn_ffn_unfrozen_lora_and_fold():
+    """Verify persistent Attn+FFN mode FLOPs (434.79), unfrozen Attn LoRA grads, and full weight folding."""
+    model = PrithviFCNSataTopoLoRASegmentor(
+        weights_path="",
+        num_classes=2,
+        keep_B=256,
+        merge_ratio=4,
+        start_block=8,
+        lora_rank=8,
+        lora_alpha=8,
+        bottleneck_channels=256,
+        routing_refresh_every=4,
+        persistent_attn_ffn=True,
+        freeze_attn_lora=False,
+        use_mlerp=True,
+        tau_size=0.1,
+        proportional_attn=False,
+        unmerge_mode="delta",
+        randomized=True,
+    )
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    assert trainable == 6_035_715, f"Expected 6,035,715 trainable params, got {trainable:,}"
+
+    attn_c, mlp_c = model.get_token_counts()
+    assert attn_c == [1025] * 8 + [449] * 16
+    assert mlp_c == [1025] * 8 + [449] * 16
+    assert abs(count_encoder_flops(attn_c, mlp_c) - 434.7900) < 1e-3
+
+    # Verify early blocks execute 1025 tokens and late blocks 8-23 execute 449 tokens in BOTH attn & mlp
+    attn_shapes, mlp_shapes = [], []
+    handles = []
+    for blk in model.encoder.blocks[8:]:
+        handles.append(blk.attn.register_forward_pre_hook(lambda _m, a: attn_shapes.append(a[0].shape)))
+        handles.append(blk.mlp.register_forward_pre_hook(lambda _m, a: mlp_shapes.append(a[0].shape)))
+
+    model.train()
+    x = torch.randn(1, 6, 512, 512)
+    out = model(x)
+    out.sum().backward()
+    for h in handles:
+        h.remove()
+
+    assert out.shape == (1, 2, 512, 512) and torch.isfinite(out).all()
+    assert len(attn_shapes) == 16 and all(sh == (1, 449, 1024) for sh in attn_shapes)
+    assert len(mlp_shapes) == 16 and all(sh == (1, 449, 1024) for sh in mlp_shapes)
+    assert model.encoder.blocks[8].attn.qkv.lora_B.default.weight.grad is not None
+    assert model.encoder.blocks[8].attn.proj.lora_B.default.weight.grad is not None
+    assert model.encoder.blocks[8].mlp.fc2.lora_B.default.weight.grad is not None
+
+    # Fold all Attn+FFN LoRA weights and verify exact output match on Block 0 and zero lora_ params left
+    model.eval()
+    z = torch.randn(1, 16, 1024)
+    with torch.no_grad():
+        b0_before = model.encoder.blocks[0](z)
+        model.fold_lora_for_inference()
+        b0_after = model.encoder.blocks[0](z)
+        out_folded = model(x)
+    assert not any("lora_" in n for n, _ in model.named_parameters())
+    assert (b0_before - b0_after).abs().max().item() < 1e-5
+    assert out_folded.shape == (1, 2, 512, 512) and torch.isfinite(out_folded).all()
+
 
 
 

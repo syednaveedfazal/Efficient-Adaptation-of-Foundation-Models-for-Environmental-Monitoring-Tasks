@@ -106,15 +106,20 @@ def build_sata_routing(
     keep_B: int = 256,
     merge_ratio: int = 4,
     random_matching: bool = False,
-) -> Tuple[torch.Tensor, torch.Tensor, int]:
+    tau_size: float = 0.0,
+    return_counts: bool = False,
+):
     """
     Build a unified (1 + N_spatial) routing index and inverse-count weight vector for
     fast 1-op scatter_add_ merging and 1-op gather unmerging (including CLS at index 0).
 
+    When tau_size > 0, applies sequential multi-partition MCTF-style size regularization
+    in log-similarity space (`log(W_sim) - tau_size * log(s_anchor)`) across the
+    (merge_ratio - 1) Set A source partitions to prevent megacluster collapse.
+
     Returns:
-        full_dst_idx: (B, 1 + N_spatial) long indices in [0, 1 + keep_B + M_anchors - 1].
-        full_inv_counts: (B, 1 + keep_B + M_anchors, 1) inverse cluster counts for exact averaging.
-        num_reduced_total: int = 1 + keep_B + M_anchors (e.g. 449).
+        (full_dst_idx, full_inv_counts, num_reduced_total) by default, or
+        (full_dst_idx, full_inv_counts, counts, num_reduced_total) if return_counts=True.
     """
     B, N_spatial, C = h_spatial.shape
     N_A = ((N_spatial - keep_B) // merge_ratio) * merge_ratio
@@ -130,10 +135,8 @@ def build_sata_routing(
         idx_B = sorted_idx[:, N_A:]
 
         idx_anchor = idx_A[:, 0::merge_ratio]
-        idx_src = torch.cat(
-            [idx_A[:, r::merge_ratio] for r in range(1, merge_ratio)],
-            dim=1,
-        )
+        src_parts = [idx_A[:, r::merge_ratio] for r in range(1, merge_ratio)]
+        idx_src = torch.cat(src_parts, dim=1)
 
         if random_matching:
             best_j = torch.randint(0, M_anchors, (B, N_src), device=h_spatial.device)
@@ -142,13 +145,32 @@ def build_sata_routing(
             h_det = h_spatial.detach()
             if h_det.dtype != work_dtype:
                 h_det = h_det.to(work_dtype)
-            anchor_feat = torch.gather(h_det, 1, idx_anchor.unsqueeze(-1).expand(-1, -1, C))
-            src_feat = torch.gather(h_det, 1, idx_src.unsqueeze(-1).expand(-1, -1, C))
             eps = 1e-4 if work_dtype == torch.float16 else 1e-6
-            src_norm = F.normalize(src_feat, p=2, dim=-1, eps=eps)
-            anchor_norm = F.normalize(anchor_feat, p=2, dim=-1, eps=eps)
-            S = torch.bmm(src_norm, anchor_norm.transpose(1, 2))
-            best_j = S.argmax(dim=-1)
+            anchor_feat = torch.gather(h_det, 1, idx_anchor.unsqueeze(-1).expand(-1, -1, C))
+            anchor_norm_t = F.normalize(anchor_feat, p=2, dim=-1, eps=eps).transpose(1, 2)
+
+            if tau_size > 0.0:
+                s_anchor = torch.ones((B, M_anchors), device=h_spatial.device, dtype=torch.float32)
+                best_j_parts = []
+                for idx_src_r in src_parts:
+                    src_r_feat = torch.gather(h_det, 1, idx_src_r.unsqueeze(-1).expand(-1, -1, C))
+                    src_r_norm = F.normalize(src_r_feat, p=2, dim=-1, eps=eps)
+                    S_r = torch.bmm(src_r_norm, anchor_norm_t)
+                    W_sim = (0.5 * (S_r.float() + 1.0)).clamp_min(1e-6)
+                    score_r = torch.log(W_sim) - float(tau_size) * torch.log(s_anchor).unsqueeze(1)
+                    best_j_r = score_r.argmax(dim=-1)
+                    s_anchor.scatter_add_(
+                        1,
+                        best_j_r,
+                        torch.ones((B, idx_src_r.shape[1]), device=h_spatial.device, dtype=torch.float32),
+                    )
+                    best_j_parts.append(best_j_r)
+                best_j = torch.cat(best_j_parts, dim=1)
+            else:
+                src_feat = torch.gather(h_det, 1, idx_src.unsqueeze(-1).expand(-1, -1, C))
+                src_norm = F.normalize(src_feat, p=2, dim=-1, eps=eps)
+                S = torch.bmm(src_norm, anchor_norm_t)
+                best_j = S.argmax(dim=-1)
 
         # Build unified destination map full_dst_idx: index 0 -> 0 (CLS), spatial p+1 -> bucket + 1
         full_dst_idx = torch.zeros((B, 1 + N_spatial), device=h_spatial.device, dtype=torch.long)
@@ -164,9 +186,189 @@ def build_sata_routing(
             full_dst_idx,
             torch.ones((B, 1 + N_spatial), device=h_spatial.device, dtype=torch.float32),
         )
-        full_inv_counts = (1.0 / counts.clamp_min_(1.0)).unsqueeze(-1).to(h_spatial.dtype)
+        full_inv_counts = (1.0 / counts.clamp_min(1.0)).unsqueeze(-1).to(h_spatial.dtype)
 
+    if return_counts:
+        return full_dst_idx, full_inv_counts, counts, num_reduced_total
     return full_dst_idx, full_inv_counts, num_reduced_total
+
+
+def merge_tokens_mean(
+    x: torch.Tensor,
+    full_dst_idx: torch.Tensor,
+    full_inv_counts: torch.Tensor,
+    num_reduced_total: int,
+) -> torch.Tensor:
+    """Count-weighted scatter_add_ token averaging."""
+    B, _, C = x.shape
+    full_dst_exp = full_dst_idx.unsqueeze(-1).expand(-1, -1, C)
+    x_reduced = torch.zeros((B, num_reduced_total, C), device=x.device, dtype=x.dtype)
+    x_reduced.scatter_add_(1, full_dst_exp, x)
+    return x_reduced * full_inv_counts.to(x.dtype)
+
+
+def merge_tokens_mlerp(
+    x: torch.Tensor,
+    full_dst_idx: torch.Tensor,
+    full_inv_counts: torch.Tensor,
+    counts: torch.Tensor,
+    num_reduced_total: int,
+) -> torch.Tensor:
+    """
+    ToFu-style Max-Norm Linear Interpolation (MLERP) token merging:
+    preserves directional mean while restoring the cluster's maximum L2 norm for
+    merged buckets (counts > 1), keeping CLS and Set B tokens exact.
+    """
+    B, _, C = x.shape
+    full_dst_exp = full_dst_idx.unsqueeze(-1).expand(-1, -1, C)
+    x_fp32 = x.float()
+    x_mean = torch.zeros((B, num_reduced_total, C), device=x.device, dtype=torch.float32)
+    x_mean.scatter_add_(1, full_dst_exp, x_fp32)
+    x_mean = x_mean * full_inv_counts.float()
+
+    with torch.no_grad():
+        x_norms = x_fp32.detach().norm(dim=-1, keepdim=True)
+        max_norms = torch.zeros((B, num_reduced_total, 1), device=x.device, dtype=torch.float32)
+        max_norms.scatter_reduce_(1, full_dst_idx.unsqueeze(-1), x_norms, reduce="amax", include_self=False)
+        mean_norms = x_mean.detach().norm(dim=-1, keepdim=True).clamp_min(1e-6)
+        scale = torch.where(
+            counts.unsqueeze(-1) > 1.0,
+            (max_norms / mean_norms).clamp(max=4.0),
+            torch.ones_like(mean_norms),
+        )
+
+    return (x_mean * scale).to(x.dtype)
+
+
+def unmerge_tokens(
+    x_reduced: torch.Tensor,
+    full_dst_idx: torch.Tensor,
+    x_span_in: Optional[torch.Tensor] = None,
+    x_reduced_in: Optional[torch.Tensor] = None,
+    unmerge_mode: str = "delta",
+) -> torch.Tensor:
+    """
+    Reconstruct full (B, 1 + N_spatial, C) sequence from merged tokens.
+    - 'delta': x_span_in + gather(x_reduced - x_reduced_in), preserving per-patch diversity in Set A
+      and giving exact identity updates on unmerged Set B / CLS tokens.
+    - 'replace': direct broadcast gather(x_reduced).
+    """
+    full_dst_exp = full_dst_idx.unsqueeze(-1).expand(-1, -1, x_reduced.shape[-1])
+    if unmerge_mode == "delta":
+        if x_span_in is None or x_reduced_in is None:
+            raise ValueError("unmerge_mode='delta' requires x_span_in and x_reduced_in")
+        return x_span_in + torch.gather(x_reduced - x_reduced_in, 1, full_dst_exp)
+    if unmerge_mode == "replace":
+        return torch.gather(x_reduced, 1, full_dst_exp)
+    raise ValueError(f"Unknown unmerge_mode: {unmerge_mode!r}")
+
+
+def forward_features_persistent_sata(
+    encoder: nn.Module,
+    x: torch.Tensor,
+    start_block: int = 8,
+    keep_B: int = 256,
+    merge_ratio: int = 4,
+    scoring: str = "morans_i",
+    routing_refresh_every: Optional[int] = 4,
+    reuse_routing: bool = True,
+    use_mlerp: bool = False,
+    tau_size: float = 0.0,
+    proportional_attn: bool = False,
+    unmerge_mode: str = "delta",
+    use_norm1_for_matching: bool = True,
+) -> List[torch.Tensor]:
+    """
+    Run PrithviViT encoder blocks with persistent multi-block Attn+FFN SATA compression.
+    Blocks [0..start_block-1] run unmerged (1,025 tokens); Blocks [start_block..N-1] run
+    in compressed spans of length `refresh_every` (e.g. 449 tokens through both Attn and MLP).
+    Returns [final_normed_tokens] compatible with `encoder.prepare_features_for_image_model`.
+    """
+    if len(x.shape) == 4 and encoder.patch_embed.input_size[0] == 1:
+        x = x.unsqueeze(2)
+    sample_shape = x.shape[-3:]
+
+    x = encoder.patch_embed(x)
+    pos_embed = encoder.interpolate_pos_encoding(sample_shape)
+    x = x + pos_embed[:, 1:, :]
+
+    cls_token = encoder.cls_token + pos_embed[:, :1, :]
+    cls_tokens = cls_token.expand(x.shape[0], -1, -1)
+    x = torch.cat((cls_tokens, x), dim=1)
+
+    num_blocks = len(encoder.blocks)
+    for i in range(min(start_block, num_blocks)):
+        x = encoder.blocks[i](x)
+
+    if merge_ratio <= 1 or keep_B >= x.shape[1] - 1:
+        for i in range(start_block, num_blocks):
+            x = encoder.blocks[i](x)
+        return [encoder.norm(x)]
+
+    span_len = routing_refresh_every
+    if span_len is None:
+        span_len = max(1, num_blocks - start_block) if reuse_routing else 1
+
+    i = start_block
+    while i < num_blocks:
+        span_end = min(i + span_len, num_blocks)
+        x_spatial = x[:, 1:, :]
+        with torch.no_grad():
+            if scoring == "morans_i":
+                s = compute_morans_i(x_spatial.detach())
+            elif scoring == "random":
+                s = torch.randn(
+                    x.shape[0],
+                    x_spatial.shape[1],
+                    device=x.device,
+                    dtype=_autocast_work_dtype(x_spatial),
+                )
+            else:
+                raise ValueError(f"Unknown SATA scoring mode: {scoring!r}")
+
+            if use_norm1_for_matching:
+                feat_for_match = encoder.blocks[i].norm1(x)[:, 1:, :]
+            else:
+                feat_for_match = x_spatial
+
+            full_dst_idx, full_inv_counts, counts, num_reduced_total = build_sata_routing(
+                h_spatial=feat_for_match,
+                s=s,
+                keep_B=keep_B,
+                merge_ratio=merge_ratio,
+                random_matching=(scoring == "random"),
+                tau_size=tau_size,
+                return_counts=True,
+            )
+
+        x_span_in = x
+        if use_mlerp:
+            x_reduced = merge_tokens_mlerp(x, full_dst_idx, full_inv_counts, counts, num_reduced_total)
+        else:
+            x_reduced = merge_tokens_mean(x, full_dst_idx, full_inv_counts, num_reduced_total)
+        x_reduced_in = x_reduced
+
+        prop_mask = None
+        if proportional_attn:
+            work_dtype = _autocast_work_dtype(x_reduced)
+            prop_mask = torch.log(counts.clamp_min(1.0)).to(work_dtype).view(
+                x.shape[0], 1, 1, num_reduced_total
+            )
+
+        for j in range(i, span_end):
+            x_reduced = encoder.blocks[j](x_reduced, attn_mask=prop_mask)
+
+        x = unmerge_tokens(
+            x_reduced,
+            full_dst_idx,
+            x_span_in=x_span_in,
+            x_reduced_in=x_reduced_in,
+            unmerge_mode=unmerge_mode,
+        )
+        i = span_end
+
+    x = encoder.norm(x)
+    return [x]
 
 
 def multi_partition_bipartite_merge(
@@ -424,11 +626,20 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         scoring: str = "morans_i",
         reuse_routing: bool = False,
         routing_refresh_every: Optional[int] = None,
+        persistent_attn_ffn: bool = False,
+        freeze_attn_lora: bool = True,
+        use_mlerp: bool = False,
+        tau_size: float = 0.0,
+        proportional_attn: bool = False,
+        unmerge_mode: str = "delta",
+        use_norm1_for_matching: bool = True,
         **kwargs,
     ):
         super().__init__()
         if routing_refresh_every is not None and routing_refresh_every < 1:
             raise ValueError(f"routing_refresh_every must be >= 1, got {routing_refresh_every}")
+        if unmerge_mode not in ("delta", "replace"):
+            raise ValueError(f"Unknown unmerge_mode: {unmerge_mode!r}")
         self.keep_B = keep_B
         self.merge_ratio = merge_ratio
         self.start_block = start_block
@@ -436,9 +647,19 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         self.scoring = scoring
         self.reuse_routing = bool(reuse_routing)
         self.routing_refresh_every = routing_refresh_every
+        self.persistent_attn_ffn = bool(persistent_attn_ffn)
+        self.freeze_attn_lora = bool(freeze_attn_lora)
+        self.use_mlerp = bool(use_mlerp)
+        self.tau_size = float(tau_size)
+        self.proportional_attn = bool(proportional_attn)
+        self.unmerge_mode = unmerge_mode
+        self.use_norm1_for_matching = bool(use_norm1_for_matching)
         use_cache = (
-            (routing_refresh_every is not None and routing_refresh_every > 1)
-            or (routing_refresh_every is None and self.reuse_routing)
+            (not self.persistent_attn_ffn)
+            and (
+                (routing_refresh_every is not None and routing_refresh_every > 1)
+                or (routing_refresh_every is None and self.reuse_routing)
+            )
         )
         self._routing_cache: Optional[dict] = {} if use_cache else None
 
@@ -473,11 +694,16 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
 
         self.encoder = full_model.encoder
 
-        # ── 2. Inject LoRA strictly into FFN layers (Attention remains 100% FROZEN)
+        # ── 2. Inject LoRA (FFN-only by default, or Attn+FFN when freeze_attn_lora=False)
+        target_modules = (
+            ["mlp.fc1", "mlp.fc2"]
+            if self.freeze_attn_lora
+            else ["attn.qkv", "attn.proj", "mlp.fc1", "mlp.fc2"]
+        )
         lora_cfg = LoraConfig(
             r              = lora_rank,
             lora_alpha     = lora_alpha,
-            target_modules = ["mlp.fc1", "mlp.fc2"],
+            target_modules = target_modules,
             bias           = "none",
             lora_dropout   = 0.0,
         )
@@ -486,23 +712,24 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         for name, param in self.encoder.named_parameters():
             param.requires_grad = "lora_" in name
 
-        # ── 3. Wrap Blocks >= start_block with Multi-Merge SATA ───────────
+        # ── 3. Wrap Blocks >= start_block for FFN-only mode; persistent mode uses unwrapped timm blocks
         num_blocks = len(self.encoder.blocks)
-        for i in range(self.start_block, num_blocks):
-            if self._routing_cache is None:
-                refresh_here = True
-            elif self.routing_refresh_every is not None:
-                refresh_here = ((i - self.start_block) % self.routing_refresh_every) == 0
-            else:
-                refresh_here = (i == self.start_block)
-            self.encoder.blocks[i] = SataMultiMergeBlock(
-                self.encoder.blocks[i],
-                keep_B          = self.keep_B,
-                merge_ratio     = self.merge_ratio,
-                scoring         = self.scoring,
-                routing_cache   = self._routing_cache,
-                refresh_routing = refresh_here,
-            )
+        if not self.persistent_attn_ffn:
+            for i in range(self.start_block, num_blocks):
+                if self._routing_cache is None:
+                    refresh_here = True
+                elif self.routing_refresh_every is not None:
+                    refresh_here = ((i - self.start_block) % self.routing_refresh_every) == 0
+                else:
+                    refresh_here = (i == self.start_block)
+                self.encoder.blocks[i] = SataMultiMergeBlock(
+                    self.encoder.blocks[i],
+                    keep_B          = self.keep_B,
+                    merge_ratio     = self.merge_ratio,
+                    scoring         = self.scoring,
+                    routing_cache   = self._routing_cache,
+                    refresh_routing = refresh_here,
+                )
 
         # ── 4. Spatial Conv Adapter (Depthwise 3x3 + Pointwise 1x1) ───────
         self.spatial_adapter = SpatialConvAdapter(
@@ -522,37 +749,46 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         for exact analytical FLOP calculation.
         """
         num_blocks = len(self.encoder.blocks)
-        tokens_per_block = [1025] * num_blocks
-
         N_spatial = 1024
         N_A = ((N_spatial - self.keep_B) // self.merge_ratio) * self.merge_ratio
         keep_B_eff = N_spatial - N_A
         M_anchors = N_A // self.merge_ratio
-        merged_mlp_tokens = 1 + keep_B_eff + M_anchors  # 1 + 256 + 192 = 449
+        merged_tokens = 1 + keep_B_eff + M_anchors  # 1 + 256 + 192 = 449
 
         mlp_tokens_per_block = [
-            1025 if i < self.start_block else merged_mlp_tokens
+            1025 if i < self.start_block else merged_tokens
             for i in range(num_blocks)
         ]
+        if self.persistent_attn_ffn:
+            tokens_per_block = list(mlp_tokens_per_block)
+        else:
+            tokens_per_block = [1025] * num_blocks
         return tokens_per_block, mlp_tokens_per_block
 
     def _print_param_summary(self):
         total = sum(p.numel() for p in self.parameters())
         trainable = sum(p.numel() for p in self.parameters() if p.requires_grad)
-        _, mlp_counts = self.get_token_counts()
-        merged_tokens = mlp_counts[-1] if mlp_counts else 1025
+        attn_counts, mlp_counts = self.get_token_counts()
+        merged_attn = attn_counts[-1] if attn_counts else 1025
+        merged_mlp = mlp_counts[-1] if mlp_counts else 1025
+        mode = "Attn+FFN-Persistent" if self.persistent_attn_ffn else "FFN-Only"
         print(
-            f"[Prithvi-SATA-TopoLoRA keep_B={self.keep_B} ratio={self.merge_ratio}:1 "
-            f"start_block={self.start_block} ffn_tokens={merged_tokens}] "
+            f"[Prithvi-SATA-TopoLoRA ({mode}) keep_B={self.keep_B} ratio={self.merge_ratio}:1 "
+            f"start_block={self.start_block} attn_tokens={merged_attn} ffn_tokens={merged_mlp}] "
             f"Parameters — total: {total:,} | trainable: {trainable:,} ({100 * trainable / total:.2f}%)"
         )
 
     def fold_lora_for_inference(self) -> "PrithviFCNSataTopoLoRASegmentor":
-        """Fold FFN LoRA adapters (W' = W + (alpha/r) B A) into plain nn.Linear layers for deployment."""
+        """Fold all LoRA adapters (attn.qkv, attn.proj, mlp.fc1, mlp.fc2) into plain nn.Linear layers."""
         for blk in self.encoder.blocks:
             inner = blk.block if isinstance(blk, SataMultiMergeBlock) else blk
-            for attr in ("fc1", "fc2"):
-                mod = getattr(inner.mlp, attr, None)
+            for parent, attr in (
+                (inner.attn, "qkv"),
+                (inner.attn, "proj"),
+                (inner.mlp, "fc1"),
+                (inner.mlp, "fc2"),
+            ):
+                mod = getattr(parent, attr, None)
                 if mod is not None and hasattr(mod, "base_layer") and hasattr(mod, "lora_A"):
                     if hasattr(mod, "merge"):
                         mod.merge()
@@ -567,7 +803,7 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
                     plain.weight.data.copy_(base.weight.data)
                     if base.bias is not None:
                         plain.bias.data.copy_(base.bias.data)
-                    setattr(inner.mlp, attr, plain)
+                    setattr(parent, attr, plain)
         return self
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -577,12 +813,29 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         Returns:
             (B, num_classes, 512, 512) segmentation logits.
         """
-        if self._routing_cache is not None:
-            self._routing_cache.clear()
-        feats = self.encoder.forward_features(x)
-        if self._routing_cache is not None:
-            self._routing_cache.clear()
-        final_feat = [feats[23]]
+        if self.persistent_attn_ffn:
+            final_feat = forward_features_persistent_sata(
+                self.encoder,
+                x,
+                start_block=self.start_block,
+                keep_B=self.keep_B,
+                merge_ratio=self.merge_ratio,
+                scoring=self.scoring,
+                routing_refresh_every=self.routing_refresh_every,
+                reuse_routing=self.reuse_routing,
+                use_mlerp=self.use_mlerp,
+                tau_size=self.tau_size,
+                proportional_attn=self.proportional_attn,
+                unmerge_mode=self.unmerge_mode,
+                use_norm1_for_matching=self.use_norm1_for_matching,
+            )
+        else:
+            if self._routing_cache is not None:
+                self._routing_cache.clear()
+            feats = self.encoder.forward_features(x)
+            if self._routing_cache is not None:
+                self._routing_cache.clear()
+            final_feat = [feats[23]]
         spatial_feat = self.encoder.prepare_features_for_image_model(final_feat)[0]
         refined_feat = self.spatial_adapter(spatial_feat)
         return self.decoder(refined_feat)
