@@ -169,15 +169,15 @@ To break past FFN-only SATA's `~12%` Amdahl ceiling *and* eliminate the `-2.62 p
 | 30 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | 12.19 | **9.00** | **111.2** | **0.6681** | **0.7841** | **0.8171** | 96.95% |
 | 31 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (SDPA)` | 6.04M / 309.92M | 448.86 | 886.38 | **4,348** | 24.04 | 15.41 | 64.9 | **0.6681** | **0.7841** | **0.8171** | 96.95% |
 
-### Additional Label-Budget Scaling Results (`seed=42`, `1%` / `25%` / `100%`)
+### Additional Label-Budget Scaling Results (`seed=42`, `1%` / `10%` / `25%` / `50%` / `100%`)
 
-| Model | `1%` Burn IoU (`5` scenes) | `10%` Burn IoU (`54` scenes) | `25%` Burn IoU (`135` scenes) | `100%` Burn IoU (`540` scenes) |
-|---|---:|---:|---:|---:|
-| `UNet (Scratch)` | 0.4480 | 0.5996 | 0.6375 | 0.6930 |
-| `Prithvi 24L Full-FT` | **0.4887** | 0.6712 | 0.7193 | 0.7933 |
-| `Prithvi 24L LoRA r=8` | 0.4416 | **0.6727** | **0.7319** | **0.7986** |
-| `SATA-Merge (2:1, M=256)` | — | 0.6333 | 0.7041 | — |
-| `4:1 SATA + TopoLoRA (v1)` | 0.2689 | 0.6538 *(v2: 0.6593)* | 0.6949 | — |
+| Model | `1%` Burn IoU (`5` scenes) | `10%` Burn IoU (`54` scenes) | `25%` Burn IoU (`135` scenes) | `50%` Burn IoU (`270` scenes) | `100%` Burn IoU (`540` scenes) |
+|---|---:|---:|---:|---:|---:|
+| `UNet (Scratch)` | 0.4480 | 0.5996 | 0.6375 | — | 0.6930 |
+| `Prithvi 24L Full-FT` | **0.4887** | 0.6712 | 0.7193 | — | 0.7933 |
+| `Prithvi 24L LoRA r=8` | 0.4416 | **0.6727** | **0.7319** | — | **0.7986** |
+| `4:1 SATA + TopoLoRA (v1, FFN-Only)` | 0.2689 | 0.6538 *(v2: 0.6593)* | 0.6949 | — | — |
+| **`Exp 1B Step 2: Attn+FFN + MLERP (r=8)`** | **0.4651** | **0.6669** | **0.7163** | **0.7568** | **0.7848** |
 
 ---
 
