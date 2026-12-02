@@ -9,7 +9,7 @@
       "lora_modules_before_fold": 96,
       "lora_modules_after_fold": 0,
       "gflops_fwd": 730.414,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 725.581,
       "bs1_fp32": {
         "ms_per_img": 56.138,
         "img_per_s": 17.81,
@@ -86,7 +86,7 @@
         449
       ],
       "gflops_fwd": 444.829,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 439.996,
       "bs1_fp32": {
         "ms_per_img": 37.675,
         "img_per_s": 26.54,
@@ -145,7 +145,7 @@
         1025
       ],
       "gflops_fwd": 188.644,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 183.811,
       "bs1_fp32": {
         "ms_per_img": 14.804,
         "img_per_s": 67.55,
@@ -206,7 +206,7 @@
         1025
       ],
       "gflops_fwd": 248.841,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 244.008,
       "bs1_fp32": {
         "ms_per_img": 19.468,
         "img_per_s": 51.37,
@@ -269,7 +269,7 @@
         1025
       ],
       "gflops_fwd": 309.037,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 304.205,
       "bs1_fp32": {
         "ms_per_img": 24.09,
         "img_per_s": 41.51,
@@ -334,7 +334,7 @@
         1025
       ],
       "gflops_fwd": 369.234,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 364.401,
       "bs1_fp32": {
         "ms_per_img": 28.827,
         "img_per_s": 34.69,
@@ -403,7 +403,7 @@
         1025
       ],
       "gflops_fwd": 489.627,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 484.794,
       "bs1_fp32": {
         "ms_per_img": 38.24,
         "img_per_s": 26.15,
@@ -462,7 +462,7 @@
         449
       ],
       "gflops_fwd": 116.978,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 112.145,
       "bs1_fp32": {
         "ms_per_img": 9.932,
         "img_per_s": 100.68,
@@ -521,7 +521,7 @@
         449
       ],
       "gflops_fwd": 117.205,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 112.372,
       "bs1_fp32": {
         "ms_per_img": 10.311,
         "img_per_s": 96.98,
@@ -582,7 +582,7 @@
         449
       ],
       "gflops_fwd": 159.428,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 154.595,
       "bs1_fp32": {
         "ms_per_img": 13.659,
         "img_per_s": 73.21,
@@ -643,7 +643,7 @@
         449
       ],
       "gflops_fwd": 159.655,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 154.822,
       "bs1_fp32": {
         "ms_per_img": 14.062,
         "img_per_s": 71.11,
@@ -706,7 +706,7 @@
         449
       ],
       "gflops_fwd": 273.318,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 268.485,
       "bs1_fp32": {
         "ms_per_img": 21.842,
         "img_per_s": 45.78,
@@ -769,7 +769,7 @@
         449
       ],
       "gflops_fwd": 183.679,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 178.846,
       "bs1_fp32": {
         "ms_per_img": 15.761,
         "img_per_s": 63.45,
@@ -832,7 +832,7 @@
         449
       ],
       "gflops_fwd": 184.132,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 179.299,
       "bs1_fp32": {
         "ms_per_img": 16.572,
         "img_per_s": 60.34,
@@ -897,7 +897,7 @@
         449
       ],
       "gflops_fwd": 297.568,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 292.735,
       "bs1_fp32": {
         "ms_per_img": 23.877,
         "img_per_s": 41.88,
@@ -962,7 +962,7 @@
         449
       ],
       "gflops_fwd": 225.902,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 221.069,
       "bs1_fp32": {
         "ms_per_img": 19.09,
         "img_per_s": 52.38,
@@ -1027,7 +1027,7 @@
         449
       ],
       "gflops_fwd": 226.355,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 221.522,
       "bs1_fp32": {
         "ms_per_img": 19.972,
         "img_per_s": 50.07,
@@ -1096,7 +1096,7 @@
         449
       ],
       "gflops_fwd": 346.295,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 341.463,
       "bs1_fp32": {
         "ms_per_img": 28.398,
         "img_per_s": 35.21,
@@ -1165,7 +1165,7 @@
         449
       ],
       "gflops_fwd": 292.603,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 287.77,
       "bs1_fp32": {
         "ms_per_img": 24.908,
         "img_per_s": 40.15,
@@ -1234,7 +1234,7 @@
         449
       ],
       "gflops_fwd": 293.282,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 288.449,
       "bs1_fp32": {
         "ms_per_img": 26.147,
         "img_per_s": 38.25,
@@ -1299,7 +1299,7 @@
         1025
       ],
       "gflops_fwd": 218.887,
-      "gflops_fwd_encoder": null,
+      "gflops_fwd_encoder": 215.262,
       "bs1_fp32": {
         "ms_per_img": 18.4,
         "img_per_s": 54.35,

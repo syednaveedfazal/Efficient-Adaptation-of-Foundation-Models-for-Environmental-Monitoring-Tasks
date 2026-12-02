@@ -28,3 +28,6 @@
 312246 dm_24l_lora_r8_seed_123_split_100pct
 312247 dm_firstk12_seed_456_split_100pct
 312248 dm_24l_lora_r8_seed_456_split_100pct
+312250 dm_firstk8_seed_42_split_010pct
+312251 dm_firstk16_seed_42_split_010pct
+312252 dm_firstk6_seed_123_split_010pct

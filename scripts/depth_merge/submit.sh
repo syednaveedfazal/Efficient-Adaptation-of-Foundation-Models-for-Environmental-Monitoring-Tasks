@@ -17,7 +17,7 @@ while read -r cfg budget seed k sched label; do
   if ls results/checkpoints/depth_merge/"$run"/epoch=*/*.ckpt >/dev/null 2>&1; then
     echo "skip $run (checkpoint exists)"; continue
   fi
-  jid=$(sbatch --parsable --partition="$PARTITION" --time="$TIME" --job-name="dm_${cfg}_${budget}_${seed}" \
+  jid=$(sbatch --parsable --partition="$PARTITION" --time="$TIME" ${EXCLUDE:+--exclude="$EXCLUDE"} --job-name="dm_${cfg}_${budget}_${seed}" \
         --export=ALL,CONFIG="$config",SPLIT="$split",MODEL="$label",K="$k",SCHED="$sched" \
         scripts/depth_merge/train_eval.sh)
   echo "$jid $run"
