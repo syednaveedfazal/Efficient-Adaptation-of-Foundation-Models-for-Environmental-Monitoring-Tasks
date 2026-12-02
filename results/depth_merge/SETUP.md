@@ -87,3 +87,32 @@ New code wraps these without changing them: `src/models/depth_merge.py` (`Prithv
   (73 medium, 65 large), so the small-scar IoU is noisy.
 - **Latency**: the 12-layer study measured fp16 AMP; this study reports fp32 and bf16 autocast (task spec),
   TF32 left at PyTorch defaults and recorded in `latency_a40.json`.
+
+## 6. GPU-hour estimate (before Phase 5)
+
+Per-epoch cost fitted on the A40 kd_ladder logs (`results/metrics/kd_*`, epochs from `results/logs`):
+24L LoRA r8 6.1 s/epoch at 27 train scenes and 7.6 s at 54 → ≈ 0.056 s per train scene + 4.6 s
+(dev validation on 132 scenes + overhead); First-12 ≈ 0.028 s/scene + 3.6 s. Other k scale linearly in k.
+Assumptions: 90 epochs per run (observed 54–101 with patience 30; conservative), +3 min per run for
+loading, final val/test and `eval_full.py`; merged first-k and Prithvi-100M costed like First-12; Exp 1B like 24L.
+Cross-check: the old 24L 100% runs took 0.47–0.60 h (patience 15) vs 0.92 h assumed here.
+
+| Budget (scenes) | 24L / Exp 1B | First-6 | First-8 | First-10 | First-12 (= merged, 100M) | First-16 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1% (5) | 0.17 h | | | | 0.14 h | |
+| 10% (54) | 0.24 h | 0.15 h | 0.16 h | 0.17 h | 0.18 h | 0.20 h |
+| 25% (135) | 0.36 h | | | | 0.24 h | |
+| 50% (270) | 0.54 h | | | | 0.33 h | |
+| 100% (540) | 0.92 h | 0.31 h | 0.38 h | 0.45 h | 0.52 h | 0.65 h |
+
+| Stage | New runs | GPU-h |
+| --- | --- | --- |
+| Stage 1: k ∈ {6, 8, 10, 16} × {10, 100%} × 3 seeds; First-12 and 24L at 100% × 3 (10% reused) | 30 | 11.7 |
+| Stage 2: 3 schedules on First-k\* (10%, seed 42) + First-12 with chosen schedule if k\* ≠ 12 | 3–4 | 0.7 |
+| Stage 3: 24L LoRA (1/25/50%) 9, Exp 1B 15, First-12 (1/25/50%) 9, main model 14, Prithvi-100M 15 | 62 | 20.3 |
+| Stage 3 extra if k\* ≠ 12 (First-k\* at 1/25/50%) | 9 | 1.8 |
+| Latency bench, tests, re-evaluations | — | 1.0 |
+| **Total** | **≈ 105** | **≈ 35.5 (≈ 43 with a 20% margin)** |
+
+Below the 60 GPU-h stop threshold → proceed. Each stage's actual GPU time (sum of `train_time_s` + eval)
+is checked against its row; > 25% over → stop and ask. Disk: ≈ 105 slim checkpoints × 14–45 MB ≈ 3.5 GB.
