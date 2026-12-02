@@ -20,7 +20,19 @@ conda activate p29
 export TMPDIR="$HOME/p29_tmp/${SLURM_JOB_ID}"
 mkdir -p "$TMPDIR"
 trap 'rm -rf "$TMPDIR"' EXIT
-nvidia-smi --query-gpu=name --format=csv,noheader
+nvidia-smi --query-gpu=name,uuid --format=csv,noheader
+# Pre-flight: node-02 has a GPU with uncorrectable ECC errors. If CUDA fails here, resubmit
+# this run (same env, up to 3 retries) and exit instead of failing mid-training.
+if ! python -c "import torch; x = torch.randn(256, 256, device='cuda'); (x @ x).sum().item()" 2>/dev/null; then
+  RETRY=${RETRY:-0}
+  echo "GPU pre-flight failed on $SLURMD_NODENAME (retry $RETRY)"
+  if [ "$RETRY" -lt 3 ]; then
+    sbatch --partition="$SLURM_JOB_PARTITION" --time=04:00:00 --job-name="$SLURM_JOB_NAME" \
+      --export=ALL,CONFIG="$CONFIG",SPLIT="$SPLIT",MODEL="$MODEL",K="$K",SCHED="$SCHED",RETRY=$((RETRY + 1)) \
+      scripts/depth_merge/train_eval.sh | tee -a results/depth_merge/jobs_retries.txt
+  fi
+  exit 3
+fi
 
 python -u scripts/train.py --config "$CONFIG" --split_json "$SPLIT" || exit 1
 TAG=$(python -c "import yaml,sys; print(yaml.safe_load(open(sys.argv[1]))['run_tag'])" "$CONFIG")
