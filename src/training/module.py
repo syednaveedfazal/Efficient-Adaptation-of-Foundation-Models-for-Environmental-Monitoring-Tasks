@@ -21,6 +21,16 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
 
     params = cfg["model"]["params"]
     ckpt_path = cfg.get("teacher_ckpt") or params.get("teacher_ckpt") or params.get("init_from")
+    if ckpt_path and ("{seed}" in ckpt_path or "*" in ckpt_path):
+        # Per-seed teacher, e.g. "results/checkpoints/kd_teacher_lora_r8_seed_{seed}_split_010pct/*.ckpt".
+        # Exactly one checkpoint must match so the teacher is never chosen silently.
+        import glob
+        pattern = ckpt_path.format(seed=cfg.get("seed", 42))
+        matches = sorted(glob.glob(pattern))
+        if len(matches) != 1:
+            raise FileNotFoundError(f"teacher_ckpt pattern {pattern!r} matched {len(matches)} files: {matches}")
+        ckpt_path = matches[0]
+        print(f"[Teacher] Using {ckpt_path}")
     weights_path = cfg.get("teacher_weights_path")
     if weights_path is None:
         weights_path = params.get("weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt")
@@ -57,12 +67,34 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
     return teacher.eval()
 
 
-def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor, need_logits: bool = True):
-    """Run teacher forward pass and return (logits_or_None, spatial_features [B, 1024, 32, 32])."""
+def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor, need_logits: bool = True,
+                    return_blocks: bool = False):
+    """Run teacher forward pass and return (logits_or_None, spatial_features [B, 1024, 32, 32]).
+
+    With return_blocks=True also returns the list of per-block token outputs [B, 1+N, C].
+    """
     feats = teacher.encoder.forward_features(x)
     spatial = teacher.encoder.prepare_features_for_image_model([feats[-1]])[0]
     logits = teacher.decoder(spatial) if need_logits else None
+    if return_blocks:
+        return logits, spatial, feats
     return logits, spatial
+
+
+def multistage_feature_loss(s_blocks, t_blocks, pairs) -> torch.Tensor:
+    """Mean MSE between LayerNorm-ed (no affine) patch tokens of matched blocks.
+
+    pairs: [[student_block, teacher_block], ...]. Normalising both sides removes the
+    residual-stream scale growth with depth, so every stage is weighted comparably.
+    The CLS token is dropped; only the spatial patch tokens are matched.
+    """
+    losses = []
+    for s_idx, t_idx in pairs:
+        s_tok = s_blocks[int(s_idx)][:, 1:].float()
+        t_tok = t_blocks[int(t_idx)][:, 1:].float()
+        c = s_tok.shape[-1]
+        losses.append(F.mse_loss(F.layer_norm(s_tok, (c,)), F.layer_norm(t_tok, (c,))))
+    return torch.stack(losses).mean()
 
 
 class SegmentationModule(pl.LightningModule):
@@ -96,6 +128,11 @@ class SegmentationModule(pl.LightningModule):
             self.distill_T = float(cfg.get("distill_T", 2.0))
             self.distill_weight = float(cfg.get("distill_weight", 1.0))
             self.feat_distill = float(cfg.get("feat_distill", 0.0))
+            # Optional multi-stage feature KD on intermediate blocks (S2-multistage).
+            self.feat_distill_mid = float(cfg.get("feat_distill_mid", 0.0))
+            self.feat_distill_pairs = cfg.get("feat_distill_pairs") or []
+            if self.feat_distill_mid > 0 and not self.feat_distill_pairs:
+                raise ValueError("feat_distill_mid > 0 requires feat_distill_pairs")
             self._teacher_holder = (build_teacher(cfg),)
         self.aux_loss_weight = float(cfg.get("aux_loss_weight", 0.0))
 
@@ -121,6 +158,34 @@ class SegmentationModule(pl.LightningModule):
         if hasattr(self.model, "set_epoch") and int(self.current_epoch) > 0:
             self.model.set_epoch(int(self.current_epoch))
 
+    # ── Pooled (dataset-level) IoU: sum TP/FP/FN over every val pixel, then divide.
+    # The per-batch `val/burn_iou` above is a mean of batch IoUs; pooled IoU is the
+    # protocol metric for the distillation ladder (monitor `val/burn_iou_pooled`).
+    def on_validation_epoch_start(self):
+        n = int(self.cfg["model"]["params"]["num_classes"])
+        self._pool = torch.zeros(n, 3, dtype=torch.float64, device=self.device)  # tp, fp, fn
+
+    def _accumulate_pooled(self, logits: torch.Tensor, masks: torch.Tensor):
+        if getattr(self, "_pool", None) is None:
+            self.on_validation_epoch_start()
+        preds = logits.argmax(dim=1)
+        for c in range(self._pool.shape[0]):
+            p, t = preds == c, masks == c
+            self._pool[c, 0] += (p & t).sum()
+            self._pool[c, 1] += (p & ~t).sum()
+            self._pool[c, 2] += (~p & t).sum()
+
+    def on_validation_epoch_end(self):
+        pool = getattr(self, "_pool", None)
+        if pool is None:
+            return
+        pool = self.all_gather(pool).reshape(-1, *pool.shape).sum(0) if self.trainer.world_size > 1 else pool
+        iou = pool[:, 0] / (pool[:, 0] + pool[:, 1] + pool[:, 2]).clamp_min(1)
+        self.log("val/burn_iou_pooled", iou[1].float())
+        self.log("val/bg_iou_pooled", iou[0].float())
+        self.log("val/mean_iou_pooled", iou.mean().float())
+        self._pool = None
+
     def train(self, mode: bool = True):
         super().train(mode)
         if self.teacher is not None:
@@ -133,8 +198,12 @@ class SegmentationModule(pl.LightningModule):
             teacher.to(imgs.device)
         teacher.eval()
 
+        use_mid = getattr(self, "feat_distill_mid", 0.0) > 0
         with torch.no_grad():
-            t_logits, t_feats = teacher_forward(teacher, imgs, need_logits=(self.distill_weight > 0))
+            t_out = teacher_forward(
+                teacher, imgs, need_logits=(self.distill_weight > 0), return_blocks=use_mid,
+            )
+        t_logits, t_feats = t_out[0], t_out[1]
 
         loss = logits.new_zeros(())
         if self.distill_weight > 0 and t_logits is not None:
@@ -152,6 +221,12 @@ class SegmentationModule(pl.LightningModule):
             mse = F.mse_loss(s_feats.float(), t_feats.float())
             loss = loss + self.feat_distill * mse
             self.log("train/feat_mse", mse, on_step=False, on_epoch=True)
+
+        s_blocks = getattr(self.model, "last_block_features", None)
+        if use_mid and s_blocks is not None:
+            mid = multistage_feature_loss(s_blocks, t_out[2], self.feat_distill_pairs)
+            loss = loss + self.feat_distill_mid * mid
+            self.log("train/feat_mid_mse", mid, on_step=False, on_epoch=True)
         return loss
 
     def _shared_step(self, batch: tuple, stage: str) -> torch.Tensor:
@@ -173,6 +248,8 @@ class SegmentationModule(pl.LightningModule):
         if self.teacher is not None and stage == "train":
             loss = loss + self._distill_loss(imgs, logits)
         metrics = compute_metrics(logits, masks, self.cfg["model"]["params"]["num_classes"])
+        if stage == "val":
+            self._accumulate_pooled(logits, masks)
 
         on_step = (stage == "train")
         self.log(f"{stage}/loss",           loss,                      on_step=on_step, on_epoch=True, prog_bar=True)

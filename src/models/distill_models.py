@@ -44,9 +44,21 @@ def _remap_prithvi_depth_state_dict(
     state_dict: dict,
     student_depth: int,
     teacher_depth: int = 24,
+    block_indices: Optional[List[int]] = None,
 ) -> dict:
-    """Remap Prithvi checkpoint block keys to a shallower student depth and drop pos_embed."""
-    selected = _select_teacher_block_indices(student_depth, teacher_depth)
+    """Remap Prithvi checkpoint block keys to a shallower student depth and drop pos_embed.
+
+    block_indices (optional) names the teacher blocks to keep, in order; the default
+    is evenly strided (0, 2, ..., 22 for 24 -> 12).
+    """
+    if block_indices is None:
+        selected = _select_teacher_block_indices(student_depth, teacher_depth)
+    else:
+        selected = [int(i) for i in block_indices]
+        if len(selected) != student_depth:
+            raise ValueError(f"block_indices has {len(selected)} entries, expected {student_depth}")
+        if len(set(selected)) != len(selected) or not all(0 <= i < teacher_depth for i in selected):
+            raise ValueError(f"block_indices must be distinct and in [0, {teacher_depth}): {selected}")
     index_map = {src_idx: dst_idx for dst_idx, src_idx in enumerate(selected)}
 
     remapped = {}
@@ -171,10 +183,12 @@ class PrithviDistilledSegmentor(nn.Module):
         lora_rank: int = 8,
         lora_alpha: int = 8,
         unfreeze_norm: bool = False,
+        block_indices: Optional[List[int]] = None,
         **kwargs,
     ):
         super().__init__()
         self.student_depth = int(student_depth)
+        self.block_indices = list(block_indices) if block_indices is not None else None
         self.adaptation = adaptation
 
         prithvi_mod = _load_prithvi_mae_module()
@@ -195,10 +209,13 @@ class PrithviDistilledSegmentor(nn.Module):
         if weights_path and not randomized:
             ckpt = torch.load(weights_path, map_location="cpu", weights_only=False)
             state_dict = ckpt.get("model", ckpt) if isinstance(ckpt, dict) else ckpt
-            remapped = _remap_prithvi_depth_state_dict(state_dict, student_depth=self.student_depth)
+            remapped = _remap_prithvi_depth_state_dict(
+                state_dict, student_depth=self.student_depth, block_indices=self.block_indices,
+            )
             missing, unexpected = full_model.load_state_dict(remapped, strict=False)
             print(
-                f"[Prithvi-Distill-{self.student_depth}L] Loaded strided weights from {weights_path} "
+                f"[Prithvi-Distill-{self.student_depth}L] Loaded blocks "
+                f"{self.block_indices or _select_teacher_block_indices(self.student_depth)} from {weights_path} "
                 f"(missing={len(missing)}, unexpected={len(unexpected)})"
             )
         else:
@@ -213,6 +230,7 @@ class PrithviDistilledSegmentor(nn.Module):
                         prm.requires_grad = True
         self.decoder = PrithviFCNDecoder(in_channels=self.EMBED_DIM, num_classes=num_classes)
         self.last_spatial_features: Optional[torch.Tensor] = None
+        self.last_block_features: Optional[List[torch.Tensor]] = None
 
     def get_token_counts(self) -> Tuple[List[int], List[int]]:
         """Return per-block (attention, mlp) token counts for analytical GFLOP calculation."""
@@ -223,5 +241,7 @@ class PrithviDistilledSegmentor(nn.Module):
         feats = self.encoder.forward_features(x)
         spatial = self.encoder.prepare_features_for_image_model([feats[-1]])[0]
         self.last_spatial_features = spatial
+        # Per-block token outputs [B, 1+N, C] for multi-stage feature KD (training only).
+        self.last_block_features = feats if self.training else None
         return self.decoder(spatial)
 

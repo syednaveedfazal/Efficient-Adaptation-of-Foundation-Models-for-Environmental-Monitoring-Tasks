@@ -78,6 +78,9 @@ def main():
         metrics = run["metrics"]
         
         model = exp["model_name"]
+        # Skip tagged runs (run_tag, e.g. KD ladder): different selection protocol.
+        if exp.get("run_name") and not exp["run_name"].startswith(model):
+            continue
         # Normalize old name formats to the new consistent naming format
         if model in ["unet", "unet_unet_scratch"]:
             model = "unet_scratch"
