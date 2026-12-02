@@ -1,0 +1,42 @@
+# S3-first12-noKD (control): S0 losses (no teacher), student initialised from the first 12 teacher blocks 0..11.
+# Separates the effect of the init from the effect of KD in S3-first12.
+seed: 42
+use_wandb: false
+run_tag: kd_s3_first12_nokd
+distill: false
+
+data:
+  raw_dir:     data/raw/hls_burn_scars
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_dev.json    # checkpoint choice + early stopping (132 scenes)
+  test_json:   data/splits/val_test.json   # held-out, scored once on the best checkpoint (132 scenes)
+  batch_size:  4
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_distill_12l_lora_r32
+  params:
+    weights_path:  models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    student_depth: 12
+    num_classes:   2
+    adaptation:    lora
+    lora_rank:     32
+    lora_alpha:    32
+    unfreeze_norm: true
+    block_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:     100
+  patience:       30                 # raised from 15 on 2026-12-02 (dev IoU noisy, runs stopped while still rising)
+  checkpoint_dir: results/checkpoints/kd_ladder/
+  monitor_metric: val/burn_iou_pooled
+  precision:      16-mixed

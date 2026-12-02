@@ -1,0 +1,199 @@
+{
+  "device": "NVIDIA A40",
+  "config": "configs/prithvi_fcn_lora_r8.yaml",
+  "split_json": "data/splits/seed_42/split_010pct.json",
+  "seed": 42,
+  "train_duration_seconds": 533.57,
+  "best_ckpt": "/tmp/s07akhan_posthoc_lora_ckpt/epoch=37-val/burn_iou=0.6727.ckpt",
+  "modes": {
+    "lora_r8_unmerged": {
+      "label": "Prithvi LoRA r=8 (Unmerged)",
+      "metrics": {
+        "loss": 0.189241,
+        "mean_iou": 0.817778,
+        "burn_iou": 0.672726,
+        "bg_iou": 0.962829,
+        "burn_precision": 0.772787,
+        "burn_recall": 0.844052,
+        "burn_dice": 0.790327,
+        "pixel_accuracy": 0.966857
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 26.332,
+          "ms_per_image": 26.332,
+          "mean_ms_per_image": 26.333,
+          "throughput_imgs_per_s": 37.98
+        },
+        "bs_4": {
+          "median_batch_ms": 86.173,
+          "ms_per_image": 21.543,
+          "mean_ms_per_image": 21.551,
+          "throughput_imgs_per_s": 46.42
+        }
+      }
+    },
+    "lora_r8_folded": {
+      "label": "Prithvi 24L LoRA (Folded Weights)",
+      "metrics": {
+        "loss": 0.189236,
+        "mean_iou": 0.817779,
+        "burn_iou": 0.67273,
+        "bg_iou": 0.962829,
+        "burn_precision": 0.772776,
+        "burn_recall": 0.84407,
+        "burn_dice": 0.79033,
+        "pixel_accuracy": 0.966857
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 12.872,
+          "ms_per_image": 12.872,
+          "mean_ms_per_image": 12.924,
+          "throughput_imgs_per_s": 77.69
+        },
+        "bs_4": {
+          "median_batch_ms": 47.986,
+          "ms_per_image": 11.996,
+          "mean_ms_per_image": 11.975,
+          "throughput_imgs_per_s": 83.36
+        }
+      }
+    },
+    "folded_sata_4to1_dynamic16": {
+      "label": "Folded + Post-Hoc 4:1 SATA (16x Dynamic)",
+      "metrics": {
+        "loss": 0.192595,
+        "mean_iou": 0.808753,
+        "burn_iou": 0.656934,
+        "bg_iou": 0.960572,
+        "burn_precision": 0.751695,
+        "burn_recall": 0.844247,
+        "burn_dice": 0.778508,
+        "pixel_accuracy": 0.964765
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 19.396,
+          "ms_per_image": 19.396,
+          "mean_ms_per_image": 19.562,
+          "throughput_imgs_per_s": 51.56
+        },
+        "bs_4": {
+          "median_batch_ms": 54.73,
+          "ms_per_image": 13.682,
+          "mean_ms_per_image": 13.681,
+          "throughput_imgs_per_s": 73.09
+        }
+      }
+    },
+    "folded_sata_4to1_refresh4": {
+      "label": "Folded + Post-Hoc 4:1 SATA (4x Refresh-4)",
+      "metrics": {
+        "loss": 0.195082,
+        "mean_iou": 0.807673,
+        "burn_iou": 0.654798,
+        "bg_iou": 0.960549,
+        "burn_precision": 0.750716,
+        "burn_recall": 0.841525,
+        "burn_dice": 0.776921,
+        "pixel_accuracy": 0.964727
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 12.809,
+          "ms_per_image": 12.809,
+          "mean_ms_per_image": 12.8,
+          "throughput_imgs_per_s": 78.07
+        },
+        "bs_4": {
+          "median_batch_ms": 44.947,
+          "ms_per_image": 11.237,
+          "mean_ms_per_image": 11.233,
+          "throughput_imgs_per_s": 88.99
+        }
+      }
+    },
+    "folded_sata_4to1_cached1": {
+      "label": "Folded + Post-Hoc 4:1 SATA (1x Blk-8 Cached)",
+      "metrics": {
+        "loss": 0.197747,
+        "mean_iou": 0.80574,
+        "burn_iou": 0.651411,
+        "bg_iou": 0.960069,
+        "burn_precision": 0.749287,
+        "burn_recall": 0.837417,
+        "burn_dice": 0.774397,
+        "pixel_accuracy": 0.964315
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 11.9,
+          "ms_per_image": 11.9,
+          "mean_ms_per_image": 11.959,
+          "throughput_imgs_per_s": 84.03
+        },
+        "bs_4": {
+          "median_batch_ms": 42.409,
+          "ms_per_image": 10.602,
+          "mean_ms_per_image": 10.599,
+          "throughput_imgs_per_s": 94.32
+        }
+      }
+    },
+    "folded_sata_4to1_random16": {
+      "label": "Folded + Post-Hoc 4:1 Random Merge (16x Ctrl)",
+      "metrics": {
+        "loss": 0.278577,
+        "mean_iou": 0.755757,
+        "burn_iou": 0.557765,
+        "bg_iou": 0.953749,
+        "burn_precision": 0.786718,
+        "burn_recall": 0.674293,
+        "burn_dice": 0.683618,
+        "pixel_accuracy": 0.957938
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 13.3,
+          "ms_per_image": 13.3,
+          "mean_ms_per_image": 13.295,
+          "throughput_imgs_per_s": 75.19
+        },
+        "bs_4": {
+          "median_batch_ms": 42.775,
+          "ms_per_image": 10.694,
+          "mean_ms_per_image": 10.69,
+          "throughput_imgs_per_s": 93.51
+        }
+      }
+    },
+    "folded_sata_2to1_refresh4": {
+      "label": "Folded + Post-Hoc 2:1 SATA (4x Refresh-4)",
+      "metrics": {
+        "loss": 0.190699,
+        "mean_iou": 0.813333,
+        "burn_iou": 0.664977,
+        "bg_iou": 0.961689,
+        "burn_precision": 0.760187,
+        "burn_recall": 0.846091,
+        "burn_dice": 0.784449,
+        "pixel_accuracy": 0.965811
+      },
+      "latency": {
+        "bs_1": {
+          "median_batch_ms": 14.142,
+          "ms_per_image": 14.142,
+          "mean_ms_per_image": 14.144,
+          "throughput_imgs_per_s": 70.71
+        },
+        "bs_4": {
+          "median_batch_ms": 47.103,
+          "ms_per_image": 11.776,
+          "mean_ms_per_image": 11.773,
+          "throughput_imgs_per_s": 84.92
+        }
+      }
+    }
+  }
+}

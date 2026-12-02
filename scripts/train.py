@@ -81,12 +81,15 @@ def main():
 
     # Derive a readable run name for checkpoints and W&B
     model_name = cfg["model"]["name"]
+    # Optional run_tag gives a distinct run/checkpoint/metrics name when several
+    # experiments share one registry key (e.g. the KD ladder's teachers and students).
+    run_prefix = cfg.get("run_tag") or model_name
 
     if args.split_json:
         p = Path(args.split_json)
-        run_name = f"{model_name}_{p.parent.name}_{p.stem}"   # e.g. unet_scratch_seed_42_split_010pct
+        run_name = f"{run_prefix}_{p.parent.name}_{p.stem}"   # e.g. unet_scratch_seed_42_split_010pct
     else:
-        run_name = f"{model_name}_seed_{seed}_split_100pct"
+        run_name = f"{run_prefix}_seed_{seed}_split_100pct"
 
     # ------------------------------------------------------------------
     # Data
@@ -178,6 +181,18 @@ def main():
         print("\nNo best checkpoint found or saved. Running validation on final model state...")
         val_results = trainer.validate(model, datamodule=dm)
 
+    # Held-out test: score the dev-selected checkpoint on scenes never used for selection.
+    test_results = None
+    test_json = cfg["data"].get("test_json")
+    if test_json:
+        test_data_cfg = dict(cfg["data"], val_json=test_json)
+        dm_test = build_datamodule(test_data_cfg, split_json=args.split_json)
+        print(f"\nRunning held-out test on {test_json}")
+        test_results = trainer.validate(
+            model, datamodule=dm_test,
+            ckpt_path=best_ckpt if best_ckpt and Path(best_ckpt).exists() else None,
+        )
+
     if val_results:
         metrics_dir = Path("results/metrics")
         metrics_dir.mkdir(parents=True, exist_ok=True)
@@ -230,6 +245,7 @@ def main():
         export_data = {
             "experiment": {
                 "model_name": model_name,
+                "run_name": run_name,
                 "config": args.config,
                 "split_json": args.split_json,
                 "label_budget": budget,
@@ -244,6 +260,13 @@ def main():
             "metrics": clean_metrics,
             "hardware": gpu_stats
         }
+        export_data["experiment"]["val_json"] = cfg["data"].get("val_json")
+        export_data["experiment"]["best_ckpt"] = None if args.delete_ckpt else best_ckpt
+        if test_results:
+            export_data["experiment"]["test_json"] = test_json
+            export_data["test_metrics"] = {
+                k.replace("val/", ""): float(v) for k, v in test_results[0].items()
+            }
         
         out_path = metrics_dir / f"{run_name}.json"
         with open(out_path, "w") as f:
@@ -264,9 +287,14 @@ def main():
         # segmentation metrics). EuroSAT plots are built by scripts/plot_results.py
         # with a --dataset filter after the sweep.
         dataset_name = cfg.get("data", {}).get("name", "burn_scar")
-        if dataset_name == "burn_scar":
-            from plot_results import main as plot_results
-            plot_results()
+        # Tagged runs (run_tag, e.g. the KD ladder) use a different protocol
+        # (dev-selected, test-scored) and are excluded from the shared plots.
+        if dataset_name == "burn_scar" and not cfg.get("run_tag"):
+            try:
+                from plot_results import main as plot_results
+                plot_results()
+            except Exception as e:  # plotting must never fail a finished training job
+                print(f"[WARN] plot_results failed: {e}")
 
 
 if __name__ == "__main__":

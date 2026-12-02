@@ -1,0 +1,31 @@
+{
+  "experiment": {
+    "model_name": "resnet18_fcn_distill",
+    "config": "configs/sata_topolora/resnet18_distill.yaml",
+    "split_json": "data/splits/seed_42/split_010pct.json",
+    "label_budget": 0.1,
+    "seed": 42,
+    "trainable_params": 13762306,
+    "total_params": 13762306,
+    "pct_trainable_params": 100.0,
+    "fwd_gflops": 727.96,
+    "bwd_gflops": 1455.92,
+    "total_gflops": 2183.88
+  },
+  "metrics": {
+    "loss": 0.26368585228919983,
+    "mean_iou": 0.7794476747512817,
+    "burn_iou": 0.5990394949913025,
+    "bg_iou": 0.9598560333251953,
+    "burn_precision": 0.7373921871185303,
+    "burn_recall": 0.7495743632316589,
+    "burn_dice": 0.721985399723053,
+    "pixel_accuracy": 0.9636418223381042
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 2470.66,
+    "max_memory_reserved_mb": 2592.0,
+    "training_duration_seconds": 403.17
+  }
+}

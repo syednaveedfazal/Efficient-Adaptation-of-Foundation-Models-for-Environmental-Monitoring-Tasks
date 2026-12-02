@@ -1,0 +1,66 @@
+seed: 42
+use_wandb: false
+wandb_project: burn-scar
+
+distill:              true
+distill_T:            2.0
+distill_weight:       0.4
+feat_distill:         0.25
+aux_loss_weight:      0.5
+teacher_ckpt:         results/scope_v2/checkpoints/prithvi_fcn_lora_r8_seed_42_split_010pct/epoch=65-val/burn_iou=0.6792.ckpt
+teacher_weights_path: models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+teacher_lora_rank:    8
+teacher_lora_alpha:   8
+
+data:
+  raw_dir:     data/raw/hls_burn_scars
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_scenes.json
+  batch_size:  4
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_sata_exp1b_ee_b8_12_16
+  params:
+    weights_path:           models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    num_classes:            2
+    adaptation:             lora
+    keep_B:                 256
+    merge_ratio:            4
+    start_block:            8
+    routing_refresh_every:  4
+    persistent_attn_ffn:    true
+    freeze_attn_lora:       false
+    use_mlerp:              true
+    tau_size:               0.0
+    proportional_attn:      true
+    unmerge_mode:           delta
+    use_norm1_for_matching: true
+    lora_rank:              8
+    lora_alpha:             8
+    bottleneck_channels:    256
+    enable_early_exit:      true
+    exit_blocks:            [8, 12, 16]
+    cbt_alpha:              0.94
+    cbt_beta:               0.998
+    top_k_context:          5
+    min_keep_tokens:        128
+    keep_B_ratio:           0.25
+    min_keep_B:             64
+    ee_warmup_epochs:       5
+    batch_compaction_mode:  mean
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:     100
+  patience:       15
+  checkpoint_dir: results/checkpoints/
+  precision:      16-mixed

@@ -49,6 +49,7 @@ def build_datamodule(data_cfg: dict, split_json: str = None):
         params = dict(data_cfg["params"])
     else:
         # Legacy flat block: pass every key except the (optional) name through.
-        params = {k: v for k, v in data_cfg.items() if k != "name"}
+        # test_json is consumed by scripts/train.py (held-out test pass), not the datamodule.
+        params = {k: v for k, v in data_cfg.items() if k not in ("name", "test_json")}
 
     return DATASET_REGISTRY[name](split_json=split_json, **params)

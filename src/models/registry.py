@@ -17,6 +17,8 @@ from src.models.dinov2_fcn import DinoV2FCNSegmentor
 from src.models.prithvi_cls import PrithviClassifier
 from src.models.dinov2_cls import DinoV2Classifier
 from src.models.cnn import CNNClassifier
+from src.models.sata_topolora import PrithviFCNSataTopoLoRASegmentor
+from src.models.distill_models import ResNet18FCNSegmentor, PrithviDistilledSegmentor
 
 MODEL_REGISTRY: dict = {
     "unet_scratch":        UNet,
@@ -53,6 +55,24 @@ MODEL_REGISTRY: dict = {
     "eurosat_dinov2_vpt":           DinoV2Classifier,
     # From-scratch CNN baseline (no foundation model)
     "eurosat_cnn_scratch":          CNNClassifier,
+    # Unified Multi-Merge SATA + TopoLoRA
+    "prithvi_fcn_sata_topolora":          PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_random":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_cached":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_topolora_refresh4": PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_attn_ffn":          PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_attn_ffn_mlerp":    PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_attn_ffn_exp1b":    PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee":          PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee_b12_16":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee_b8_12_16": PrithviFCNSataTopoLoRASegmentor,
+    # Lightweight CNN & depth-distilled Prithvi students
+    "resnet18_fcn_scratch":                  ResNet18FCNSegmentor,
+    "resnet18_fcn_distill":                  ResNet18FCNSegmentor,
+    "prithvi_fcn_distill_12l":               PrithviDistilledSegmentor,
+    "prithvi_fcn_distill_12l_base_lora":     PrithviDistilledSegmentor,
+    "prithvi_fcn_distill_12l_base_lora_r32": PrithviDistilledSegmentor,
+    "prithvi_fcn_distill_12l_lora_r32":      PrithviDistilledSegmentor,
 }
 
 

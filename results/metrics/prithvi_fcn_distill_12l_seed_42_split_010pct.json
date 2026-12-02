@@ -1,0 +1,31 @@
+{
+  "experiment": {
+    "model_name": "prithvi_fcn_distill_12l",
+    "config": "configs/sata_topolora/prithvi_distill_12l.yaml",
+    "split_json": "data/splits/seed_42/split_010pct.json",
+    "label_budget": 0.1,
+    "seed": 42,
+    "trainable_params": 155091970,
+    "total_params": 155091970,
+    "pct_trainable_params": 100.0,
+    "fwd_gflops": 366.78,
+    "bwd_gflops": 733.5599,
+    "total_gflops": 1100.3399
+  },
+  "metrics": {
+    "loss": 0.2320569008588791,
+    "mean_iou": 0.8054953813552856,
+    "burn_iou": 0.6474248766899109,
+    "bg_iou": 0.9635658264160156,
+    "burn_precision": 0.800289511680603,
+    "burn_recall": 0.781209409236908,
+    "burn_dice": 0.7702087163925171,
+    "pixel_accuracy": 0.9674482345581055
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 6278.93,
+    "max_memory_reserved_mb": 6606.0,
+    "training_duration_seconds": 525.04
+  }
+}

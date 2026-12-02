@@ -7,11 +7,94 @@ nothing here needs to change.
 """
 
 import torch
+import torch.nn.functional as F
 import pytorch_lightning as pl
 
 from src.models.registry import build_model
 from src.training.losses import build_loss
 from src.evaluation.metrics import compute_metrics, classification_metrics  # lives in evaluation/
+
+
+def build_teacher(cfg: dict) -> torch.nn.Module:
+    """Load a frozen 24L Prithvi teacher (either fine-tuned LoRA checkpoint or raw pretrained base encoder)."""
+    from src.models.prithvi_fcn import PrithviFCNSegmentor
+
+    params = cfg["model"]["params"]
+    ckpt_path = cfg.get("teacher_ckpt") or params.get("teacher_ckpt") or params.get("init_from")
+    if ckpt_path and ("{seed}" in ckpt_path or "*" in ckpt_path):
+        # Per-seed teacher, e.g. "results/checkpoints/kd_teacher_lora_r8_seed_{seed}_split_010pct/*.ckpt".
+        # Exactly one checkpoint must match so the teacher is never chosen silently.
+        import glob
+        pattern = ckpt_path.format(seed=cfg.get("seed", 42))
+        matches = sorted(glob.glob(pattern))
+        if len(matches) != 1:
+            raise FileNotFoundError(f"teacher_ckpt pattern {pattern!r} matched {len(matches)} files: {matches}")
+        ckpt_path = matches[0]
+        print(f"[Teacher] Using {ckpt_path}")
+    weights_path = cfg.get("teacher_weights_path")
+    if weights_path is None:
+        weights_path = params.get("weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt")
+
+    if ckpt_path:
+        lora_rank = int(cfg.get("teacher_lora_rank", params.get("lora_rank", 8)))
+        lora_alpha = int(cfg.get("teacher_lora_alpha", params.get("lora_alpha", 8)))
+        teacher = PrithviFCNSegmentor(
+            weights_path=weights_path,
+            num_classes=params["num_classes"],
+            adaptation="lora",
+            lora_rank=lora_rank,
+            lora_alpha=lora_alpha,
+            randomized=not bool(weights_path),
+        )
+        sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
+        sd = {k[len("model."):]: v for k, v in sd.items() if k.startswith("model.")}
+        teacher.load_state_dict(sd, strict=True)
+    else:
+        if float(cfg.get("distill_weight", 1.0)) > 0:
+            raise ValueError(
+                "teacher_ckpt is required when distill_weight > 0; set distill_weight: 0.0 "
+                "for feature-only distillation from the pretrained base encoder."
+            )
+        teacher = PrithviFCNSegmentor(
+            weights_path=weights_path,
+            num_classes=params["num_classes"],
+            adaptation="linear_probe",
+            randomized=not bool(weights_path),
+        )
+
+    for prm in teacher.parameters():
+        prm.requires_grad = False
+    return teacher.eval()
+
+
+def teacher_forward(teacher: torch.nn.Module, x: torch.Tensor, need_logits: bool = True,
+                    return_blocks: bool = False):
+    """Run teacher forward pass and return (logits_or_None, spatial_features [B, 1024, 32, 32]).
+
+    With return_blocks=True also returns the list of per-block token outputs [B, 1+N, C].
+    """
+    feats = teacher.encoder.forward_features(x)
+    spatial = teacher.encoder.prepare_features_for_image_model([feats[-1]])[0]
+    logits = teacher.decoder(spatial) if need_logits else None
+    if return_blocks:
+        return logits, spatial, feats
+    return logits, spatial
+
+
+def multistage_feature_loss(s_blocks, t_blocks, pairs) -> torch.Tensor:
+    """Mean MSE between LayerNorm-ed (no affine) patch tokens of matched blocks.
+
+    pairs: [[student_block, teacher_block], ...]. Normalising both sides removes the
+    residual-stream scale growth with depth, so every stage is weighted comparably.
+    The CLS token is dropped; only the spatial patch tokens are matched.
+    """
+    losses = []
+    for s_idx, t_idx in pairs:
+        s_tok = s_blocks[int(s_idx)][:, 1:].float()
+        t_tok = t_blocks[int(t_idx)][:, 1:].float()
+        c = s_tok.shape[-1]
+        losses.append(F.mse_loss(F.layer_norm(s_tok, (c,)), F.layer_norm(t_tok, (c,))))
+    return torch.stack(losses).mean()
 
 
 class SegmentationModule(pl.LightningModule):
@@ -20,7 +103,7 @@ class SegmentationModule(pl.LightningModule):
 
     Handles:
       - Model instantiation via registry
-      - Combined CE + Dice loss
+      - Combined CE + Dice loss (+ optional logit KL and spatial feature MSE KD)
       - mean_iou / burn_iou / bg_iou logging
       - AdamW + CosineAnnealing LR schedule
     """
@@ -36,14 +119,137 @@ class SegmentationModule(pl.LightningModule):
         # Loss — shared across all models
         self.criterion = build_loss(cfg["loss"])
 
+        # Optional knowledge distillation from a frozen Prithvi LoRA teacher.
+        # Stored inside a 1-tuple so PyTorch doesn't register teacher params/buffers
+        # as student parameters or duplicate them in student checkpoints/counts.
+        self._teacher_holder = None
+        self.distill = bool(cfg.get("distill", False))
+        if self.distill:
+            self.distill_T = float(cfg.get("distill_T", 2.0))
+            self.distill_weight = float(cfg.get("distill_weight", 1.0))
+            self.feat_distill = float(cfg.get("feat_distill", 0.0))
+            # Optional multi-stage feature KD on intermediate blocks (S2-multistage).
+            self.feat_distill_mid = float(cfg.get("feat_distill_mid", 0.0))
+            self.feat_distill_pairs = cfg.get("feat_distill_pairs") or []
+            if self.feat_distill_mid > 0 and not self.feat_distill_pairs:
+                raise ValueError("feat_distill_mid > 0 requires feat_distill_pairs")
+            self._teacher_holder = (build_teacher(cfg),)
+        self.aux_loss_weight = float(cfg.get("aux_loss_weight", 0.0))
+
+    @property
+    def teacher(self):
+        return self._teacher_holder[0] if self._teacher_holder is not None else None
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.model(x)
+
+    def on_fit_start(self):
+        if self.teacher is not None:
+            self.teacher.to(self.device)
+            self.teacher.eval()
+
+    def on_train_epoch_start(self):
+        if hasattr(self.model, "set_epoch"):
+            self.model.set_epoch(int(self.current_epoch))
+        elif hasattr(self.model, "current_epoch"):
+            self.model.current_epoch = int(self.current_epoch)
+
+    def on_validation_start(self):
+        if hasattr(self.model, "set_epoch") and int(self.current_epoch) > 0:
+            self.model.set_epoch(int(self.current_epoch))
+
+    # ── Pooled (dataset-level) IoU: sum TP/FP/FN over every val pixel, then divide.
+    # The per-batch `val/burn_iou` above is a mean of batch IoUs; pooled IoU is the
+    # protocol metric for the distillation ladder (monitor `val/burn_iou_pooled`).
+    def on_validation_epoch_start(self):
+        n = int(self.cfg["model"]["params"]["num_classes"])
+        self._pool = torch.zeros(n, 3, dtype=torch.float64, device=self.device)  # tp, fp, fn
+
+    def _accumulate_pooled(self, logits: torch.Tensor, masks: torch.Tensor):
+        if getattr(self, "_pool", None) is None:
+            self.on_validation_epoch_start()
+        preds = logits.argmax(dim=1)
+        for c in range(self._pool.shape[0]):
+            p, t = preds == c, masks == c
+            self._pool[c, 0] += (p & t).sum()
+            self._pool[c, 1] += (p & ~t).sum()
+            self._pool[c, 2] += (~p & t).sum()
+
+    def on_validation_epoch_end(self):
+        pool = getattr(self, "_pool", None)
+        if pool is None:
+            return
+        pool = self.all_gather(pool).reshape(-1, *pool.shape).sum(0) if self.trainer.world_size > 1 else pool
+        iou = pool[:, 0] / (pool[:, 0] + pool[:, 1] + pool[:, 2]).clamp_min(1)
+        self.log("val/burn_iou_pooled", iou[1].float())
+        self.log("val/bg_iou_pooled", iou[0].float())
+        self.log("val/mean_iou_pooled", iou.mean().float())
+        self._pool = None
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if self.teacher is not None:
+            self.teacher.eval()  # Keep teacher BatchNorm/dropout frozen during student training
+        return self
+
+    def _distill_loss(self, imgs: torch.Tensor, logits: torch.Tensor) -> torch.Tensor:
+        teacher = self.teacher
+        if next(teacher.parameters()).device != imgs.device:
+            teacher.to(imgs.device)
+        teacher.eval()
+
+        use_mid = getattr(self, "feat_distill_mid", 0.0) > 0
+        with torch.no_grad():
+            t_out = teacher_forward(
+                teacher, imgs, need_logits=(self.distill_weight > 0), return_blocks=use_mid,
+            )
+        t_logits, t_feats = t_out[0], t_out[1]
+
+        loss = logits.new_zeros(())
+        if self.distill_weight > 0 and t_logits is not None:
+            T = self.distill_T
+            kl = F.kl_div(
+                F.log_softmax(logits.float() / T, dim=1),
+                F.softmax(t_logits.float() / T, dim=1),
+                reduction="none",
+            ).sum(dim=1).mean() * (T * T)
+            loss = loss + self.distill_weight * kl
+            self.log("train/distill_kl", kl, on_step=False, on_epoch=True)
+
+        s_feats = getattr(self.model, "last_spatial_features", None)
+        if self.feat_distill > 0 and s_feats is not None:
+            mse = F.mse_loss(s_feats.float(), t_feats.float())
+            loss = loss + self.feat_distill * mse
+            self.log("train/feat_mse", mse, on_step=False, on_epoch=True)
+
+        s_blocks = getattr(self.model, "last_block_features", None)
+        if use_mid and s_blocks is not None:
+            mid = multistage_feature_loss(s_blocks, t_out[2], self.feat_distill_pairs)
+            loss = loss + self.feat_distill_mid * mid
+            self.log("train/feat_mid_mse", mid, on_step=False, on_epoch=True)
+        return loss
 
     def _shared_step(self, batch: tuple, stage: str) -> torch.Tensor:
         imgs, masks = batch
         logits  = self(imgs)                                              # (B, C, H, W)
         loss    = self.criterion(logits, masks)
+        if stage == "train" and self.aux_loss_weight > 0:
+            aux_logits = getattr(self.model, "last_aux_logits", None)
+            if aux_logits:
+                aux_loss = logits.new_zeros(())
+                for a_logit in aux_logits:
+                    a_up = F.interpolate(
+                        a_logit, size=masks.shape[-2:], mode="bilinear", align_corners=True
+                    )
+                    aux_loss = aux_loss + self.criterion(a_up, masks)
+                aux_loss = aux_loss / len(aux_logits)
+                loss = loss + self.aux_loss_weight * aux_loss
+                self.log("train/aux_loss", aux_loss, on_step=False, on_epoch=True)
+        if self.teacher is not None and stage == "train":
+            loss = loss + self._distill_loss(imgs, logits)
         metrics = compute_metrics(logits, masks, self.cfg["model"]["params"]["num_classes"])
+        if stage == "val":
+            self._accumulate_pooled(logits, masks)
 
         on_step = (stage == "train")
         self.log(f"{stage}/loss",           loss,                      on_step=on_step, on_epoch=True, prog_bar=True)

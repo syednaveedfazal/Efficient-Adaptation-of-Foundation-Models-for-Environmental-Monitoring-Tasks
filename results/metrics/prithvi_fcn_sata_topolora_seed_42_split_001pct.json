@@ -1,0 +1,31 @@
+{
+  "experiment": {
+    "model_name": "prithvi_fcn_sata_topolora",
+    "config": "configs/sata_topolora/sata_topolora_smoke.yaml",
+    "split_json": "data/splits/seed_42/split_001pct.json",
+    "label_budget": 0.01,
+    "seed": 42,
+    "trainable_params": 4856067,
+    "total_params": 308742403,
+    "pct_trainable_params": 1.5729,
+    "fwd_gflops": 573.3411,
+    "bwd_gflops": 578.9411,
+    "total_gflops": 1152.2822
+  },
+  "metrics": {
+    "loss": 0.529276430606842,
+    "mean_iou": 0.4773566722869873,
+    "burn_iou": 0.26893171668052673,
+    "bg_iou": 0.6857813596725464,
+    "burn_precision": 0.31864017248153687,
+    "burn_recall": 0.8253993391990662,
+    "burn_dice": 0.3771008551120758,
+    "pixel_accuracy": 0.7050226330757141
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 11261.93,
+    "max_memory_reserved_mb": 12248.0,
+    "training_duration_seconds": 59.74
+  }
+}
