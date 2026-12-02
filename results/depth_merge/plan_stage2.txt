@@ -1,0 +1,2 @@
+firstk6_mid 010 42 6 mid First-6 + mid merge
+firstk6_dense 010 42 6 dense First-6 + dense merge

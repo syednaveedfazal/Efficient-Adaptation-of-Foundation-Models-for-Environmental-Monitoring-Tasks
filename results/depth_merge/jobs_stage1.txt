@@ -31,3 +31,5 @@
 312250 dm_firstk8_seed_42_split_010pct
 312251 dm_firstk16_seed_42_split_010pct
 312252 dm_firstk6_seed_123_split_010pct
+312253 dm_firstk8_seed_123_split_010pct
+312256 dm_firstk16_seed_123_split_010pct
