@@ -97,6 +97,7 @@ class SegmentationModule(pl.LightningModule):
             self.distill_weight = float(cfg.get("distill_weight", 1.0))
             self.feat_distill = float(cfg.get("feat_distill", 0.0))
             self._teacher_holder = (build_teacher(cfg),)
+        self.aux_loss_weight = float(cfg.get("aux_loss_weight", 0.0))
 
     @property
     def teacher(self):
@@ -109,6 +110,16 @@ class SegmentationModule(pl.LightningModule):
         if self.teacher is not None:
             self.teacher.to(self.device)
             self.teacher.eval()
+
+    def on_train_epoch_start(self):
+        if hasattr(self.model, "set_epoch"):
+            self.model.set_epoch(int(self.current_epoch))
+        elif hasattr(self.model, "current_epoch"):
+            self.model.current_epoch = int(self.current_epoch)
+
+    def on_validation_start(self):
+        if hasattr(self.model, "set_epoch") and int(self.current_epoch) > 0:
+            self.model.set_epoch(int(self.current_epoch))
 
     def train(self, mode: bool = True):
         super().train(mode)
@@ -147,6 +158,18 @@ class SegmentationModule(pl.LightningModule):
         imgs, masks = batch
         logits  = self(imgs)                                              # (B, C, H, W)
         loss    = self.criterion(logits, masks)
+        if stage == "train" and self.aux_loss_weight > 0:
+            aux_logits = getattr(self.model, "last_aux_logits", None)
+            if aux_logits:
+                aux_loss = logits.new_zeros(())
+                for a_logit in aux_logits:
+                    a_up = F.interpolate(
+                        a_logit, size=masks.shape[-2:], mode="bilinear", align_corners=True
+                    )
+                    aux_loss = aux_loss + self.criterion(a_up, masks)
+                aux_loss = aux_loss / len(aux_logits)
+                loss = loss + self.aux_loss_weight * aux_loss
+                self.log("train/aux_loss", aux_loss, on_step=False, on_epoch=True)
         if self.teacher is not None and stage == "train":
             loss = loss + self._distill_loss(imgs, logits)
         metrics = compute_metrics(logits, masks, self.cfg["model"]["params"]["num_classes"])

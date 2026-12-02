@@ -1,0 +1,31 @@
+{
+  "experiment": {
+    "model_name": "prithvi_fcn_sata_exp1b_ee_b12_16",
+    "config": "/tmp/p1_work_s123_025pct_311831/p1_cfg.yaml",
+    "split_json": "data/splits/seed_123/split_025pct.json",
+    "label_budget": 0.25,
+    "seed": 123,
+    "trainable_params": 6571783,
+    "total_params": 310458119,
+    "pct_trainable_params": 2.1168,
+    "fwd_gflops": 440.39,
+    "bwd_gflops": 445.99,
+    "total_gflops": 886.38
+  },
+  "metrics": {
+    "loss": 0.18265625834465027,
+    "mean_iou": 0.8648166656494141,
+    "burn_iou": 0.7529414296150208,
+    "bg_iou": 0.9766923189163208,
+    "burn_precision": 0.875449538230896,
+    "burn_recall": 0.8432712554931641,
+    "burn_dice": 0.8479151129722595,
+    "pixel_accuracy": 0.9792928099632263
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 6224.53,
+    "max_memory_reserved_mb": 6500.0,
+    "training_duration_seconds": 805.26
+  }
+}

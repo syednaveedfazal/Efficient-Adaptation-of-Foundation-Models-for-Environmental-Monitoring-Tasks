@@ -63,6 +63,9 @@ MODEL_REGISTRY: dict = {
     "prithvi_fcn_sata_attn_ffn":          PrithviFCNSataTopoLoRASegmentor,
     "prithvi_fcn_sata_attn_ffn_mlerp":    PrithviFCNSataTopoLoRASegmentor,
     "prithvi_fcn_sata_attn_ffn_exp1b":    PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee":          PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee_b12_16":   PrithviFCNSataTopoLoRASegmentor,
+    "prithvi_fcn_sata_exp1b_ee_b8_12_16": PrithviFCNSataTopoLoRASegmentor,
     # Lightweight CNN & depth-distilled Prithvi students
     "resnet18_fcn_scratch":                  ResNet18FCNSegmentor,
     "resnet18_fcn_distill":                  ResNet18FCNSegmentor,

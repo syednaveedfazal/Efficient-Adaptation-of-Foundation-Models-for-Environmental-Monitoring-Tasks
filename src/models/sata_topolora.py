@@ -129,6 +129,20 @@ def build_sata_routing(
     num_reduced_spatial = keep_B + M_anchors
     num_reduced_total = 1 + num_reduced_spatial
 
+    # Safe bypass when no Set A pairs exist (e.g., adaptive active tokens <= keep_B + merge_ratio - 1)
+    if N_A <= 0 or M_anchors <= 0:
+        with torch.no_grad():
+            full_dst_idx = (
+                torch.arange(1 + N_spatial, device=h_spatial.device, dtype=torch.long)
+                .unsqueeze(0)
+                .expand(B, -1)
+            )
+            counts = torch.ones((B, 1 + N_spatial), device=h_spatial.device, dtype=torch.float32)
+            full_inv_counts = torch.ones((B, 1 + N_spatial, 1), device=h_spatial.device, dtype=h_spatial.dtype)
+        if return_counts:
+            return full_dst_idx, full_inv_counts, counts, 1 + N_spatial
+        return full_dst_idx, full_inv_counts, 1 + N_spatial
+
     with torch.no_grad():
         sorted_idx = torch.argsort(s, dim=-1, descending=True)
         idx_A = sorted_idx[:, :N_A]
@@ -263,6 +277,187 @@ def unmerge_tokens(
     raise ValueError(f"Unknown unmerge_mode: {unmerge_mode!r}")
 
 
+class SpatialAuxExitHead(nn.Module):
+    """LayerNorm + 1x1(1024->256) + DWConv3x3(256) + 1x1(256->num_classes) (~267k params, ~0.54 GFLOPs 2*MAC)."""
+
+    def __init__(self, in_channels: int = 1024, hidden_channels: int = 256, num_classes: int = 2):
+        super().__init__()
+        self.norm = nn.LayerNorm(in_channels)
+        self.head = nn.Sequential(
+            nn.Conv2d(in_channels, hidden_channels, kernel_size=1, bias=False),
+            nn.BatchNorm2d(hidden_channels),
+            nn.GELU(),
+            nn.Conv2d(
+                hidden_channels,
+                hidden_channels,
+                kernel_size=3,
+                padding=1,
+                groups=hidden_channels,
+                bias=False,
+            ),
+            nn.BatchNorm2d(hidden_channels),
+            nn.GELU(),
+            nn.Conv2d(hidden_channels, num_classes, kernel_size=1),
+        )
+
+    def forward(self, x_grid: torch.Tensor, H: int = 32, W: int = 32) -> torch.Tensor:
+        h = self.norm(x_grid[:, 1:, :])
+        B, _, C = h.shape
+        h_2d = h.transpose(1, 2).reshape(B, C, H, W)
+        return self.head(h_2d)
+
+
+def _select_uniform_active_tokens(
+    aux_logits: torch.Tensor,
+    s_full: torch.Tensor,
+    alive_mask: torch.Tensor,
+    cbt_thresholds: torch.Tensor,
+    top_k_context: int = 5,
+    min_keep_tokens: int = 128,
+    batch_compaction_mode: str = "mean",
+) -> Tuple[torch.Tensor, int, torch.Tensor, torch.Tensor]:
+    """
+    Evaluate asymmetric CBT halting + DToP top-k per-present-class context protection,
+    then compact remaining active tokens to a uniform K_keep across the batch.
+
+    Returns:
+        active_idx: (B, K_keep) indices of spatial tokens kept active for the next span.
+        K_keep: int uniform spatial active count across the batch.
+        next_alive: (B, N_spatial) updated boolean alive mask.
+        survive_mask: (B, N_spatial) tokens genuinely surviving (excluding batch padding).
+    """
+    with torch.no_grad():
+        B, C, _, _ = aux_logits.shape
+        N_spatial = s_full.shape[1]
+        probs = F.softmax(aux_logits.float(), dim=1).flatten(2).transpose(1, 2)  # (B, N_spatial, C)
+        p_max, pred_cls = probs.max(dim=-1)  # (B, N_spatial)
+
+        thresh_vec = cbt_thresholds.to(device=probs.device, dtype=probs.dtype)
+        thresh_per_tok = thresh_vec[pred_cls]
+        confident_exit = alive_mask & (p_max > thresh_per_tok)
+
+        # DToP: protect top-k highest-confidence alive tokens per present predicted class
+        top_k_protect = torch.zeros_like(alive_mask)
+        k_c = min(int(top_k_context), N_spatial)
+        if k_c > 0:
+            neg_one = probs.new_full((B, N_spatial), -1.0)
+            for c in range(C):
+                p_c_alive = torch.where(alive_mask & (pred_cls == c), probs[:, :, c], neg_one)
+                vals, topk_idx = torch.topk(p_c_alive, k=k_c, dim=1)
+                valid = vals >= 0.0
+                hit_mask = torch.zeros_like(alive_mask)
+                hit_mask.scatter_(1, topk_idx, valid)
+                top_k_protect = top_k_protect | hit_mask
+
+        should_exit = confident_exit & (~top_k_protect)
+        survive_mask = alive_mask & (~should_exit)
+        n_new_alive = survive_mask.sum(dim=1)  # (B,)
+
+        min_k = min(max(1, int(min_keep_tokens)), N_spatial)
+        if B == 1:
+            K_keep = int(n_new_alive[0].clamp(min=min_k, max=N_spatial).item())
+        elif batch_compaction_mode == "max":
+            K_keep = int(n_new_alive.max().clamp(min=min_k, max=N_spatial).item())
+        elif batch_compaction_mode == "mean":
+            K_keep = int(n_new_alive.float().mean().round().clamp(min=min_k, max=N_spatial).item())
+        else:
+            raise ValueError(f"Unknown batch_compaction_mode: {batch_compaction_mode!r}")
+
+        # Class-safe priority score with disjoint bands:
+        #   already exited (~alive_mask): -100.0
+        #   exited this step (should_exit): [-1.0, 0.0] (lowest confidence padded first)
+        #   surviving background tokens: [2.1, 6.5] (heterogeneous boundary s < 0 prioritized)
+        #   DToP top-k bonus: +5.0; foreground (pred_cls == 1) bonus: +10.0
+        s_term = (3.0 - s_full.float()).clamp(min=0.1, max=4.5)
+        keep_score = torch.full((B, N_spatial), -100.0, device=probs.device, dtype=torch.float32)
+        keep_score = torch.where(should_exit, -p_max, keep_score)
+        keep_score = torch.where(survive_mask, 2.0 + s_term, keep_score)
+        keep_score = keep_score + torch.where(alive_mask & top_k_protect, 5.0, 0.0)
+        if C > 1:
+            keep_score = keep_score + torch.where(alive_mask & (pred_cls >= 1), 10.0, 0.0)
+
+        _, active_idx = torch.topk(keep_score, k=K_keep, dim=1, sorted=False)
+        if batch_compaction_mode == "max" and B > 1:
+            # In max mode, do not resurrect already-exited padding tokens into next_alive
+            next_alive = survive_mask
+        else:
+            next_alive = torch.zeros_like(alive_mask)
+            next_alive.scatter_(1, active_idx, True)
+
+    return active_idx, K_keep, next_alive, survive_mask
+
+
+def calibrate_cbt_thresholds(
+    model: nn.Module,
+    loader,
+    device: torch.device,
+    alpha: float = 0.94,
+    beta: float = 0.998,
+) -> Tuple[List[float], List[List[float]]]:
+    """
+    Post-hoc CBT threshold calibration (Eqs. 1-3) strictly on a training loader with
+    early exit disabled so every auxiliary head observes the full 32x32 grid.
+
+    Returns:
+        (global_thresholds, per_head_thresholds) mapped into [alpha, beta] using
+        class confidence margin (top1 - top2) across auxiliary exits.
+    """
+    was_training = model.training
+    prev_force = getattr(model, "force_exit_eval", None)
+    model.eval()
+    model.force_exit_eval = False
+
+    margin_sums: List[torch.Tensor] = []
+    class_counts: List[torch.Tensor] = []
+
+    try:
+        with torch.no_grad():
+            for batch in loader:
+                imgs = batch[0].to(device, non_blocking=True)
+                _ = model(imgs)
+                aux_logits = getattr(model, "last_aux_logits", None) or []
+                if not aux_logits:
+                    continue
+                num_classes = aux_logits[0].shape[1]
+                if not margin_sums:
+                    margin_sums = [torch.zeros(num_classes, dtype=torch.float64) for _ in aux_logits]
+                    class_counts = [torch.zeros(num_classes, dtype=torch.float64) for _ in aux_logits]
+                for h_idx, a_logit in enumerate(aux_logits):
+                    probs = F.softmax(a_logit.float(), dim=1).flatten(2).transpose(1, 2)  # (B, N, C)
+                    top2_vals, top_idx = torch.topk(probs, k=min(2, num_classes), dim=-1)
+                    margin = top2_vals[:, :, 0] - (top2_vals[:, :, 1] if num_classes > 1 else 0.0)
+                    pred_cls = top_idx[:, :, 0]
+                    for c in range(num_classes):
+                        mask_c = pred_cls == c
+                        if mask_c.any():
+                            margin_sums[h_idx][c] += float(margin[mask_c].sum().item())
+                            class_counts[h_idx][c] += float(mask_c.sum().item())
+    finally:
+        model.force_exit_eval = prev_force
+        if was_training:
+            model.train()
+
+    if not margin_sums:
+        return [float(alpha), float(beta)], []
+
+    total_sums = sum(margin_sums)
+    total_cnts = sum(class_counts).clamp_min(1.0)
+    global_margins = total_sums / total_cnts
+
+    def _margins_to_thresh(m: torch.Tensor) -> List[float]:
+        m_min = float(m.min().item())
+        m_max = float(m.max().item())
+        if (m_max - m_min) < 1e-8:
+            # Fallback: background class 0 -> alpha, foreground class(es) -> beta
+            return [float(alpha)] + [float(beta)] * (len(m) - 1)
+        # Higher confidence margin -> lower threshold (alpha); lower margin -> higher threshold (beta)
+        norm = (m - m_min) / (m_max - m_min)
+        return [round(float(beta - n * (beta - alpha)), 6) for n in norm.tolist()]
+
+    per_head = [_margins_to_thresh(ms / cnt.clamp_min(1.0)) for ms, cnt in zip(margin_sums, class_counts)]
+    return _margins_to_thresh(global_margins), per_head
+
+
 def forward_features_persistent_sata(
     encoder: nn.Module,
     x: torch.Tensor,
@@ -277,12 +472,20 @@ def forward_features_persistent_sata(
     proportional_attn: bool = False,
     unmerge_mode: str = "delta",
     use_norm1_for_matching: bool = True,
-) -> List[torch.Tensor]:
+    exit_blocks: Tuple[int, ...] = (),
+    aux_heads: Optional[nn.ModuleList] = None,
+    cbt_thresholds: Optional[torch.Tensor] = None,
+    top_k_context: int = 5,
+    min_keep_tokens: int = 128,
+    keep_B_ratio: float = 0.25,
+    min_keep_B: int = 64,
+    exit_enabled: bool = False,
+    batch_compaction_mode: str = "mean",
+    return_ee_info: bool = False,
+):
     """
-    Run PrithviViT encoder blocks with persistent multi-block Attn+FFN SATA compression.
-    Blocks [0..start_block-1] run unmerged (1,025 tokens); Blocks [start_block..N-1] run
-    in compressed spans of length `refresh_every` (e.g. 449 tokens through both Attn and MLP).
-    Returns [final_normed_tokens] compatible with `encoder.prepare_features_for_image_model`.
+    Run PrithviViT encoder blocks with persistent multi-block Attn+FFN SATA compression
+    and optional span-boundary token early exit + DoViT spatial grid reconstruction.
     """
     if len(x.shape) == 4 and encoder.patch_embed.input_size[0] == 1:
         x = x.unsqueeze(2)
@@ -296,79 +499,156 @@ def forward_features_persistent_sata(
     cls_tokens = cls_token.expand(x.shape[0], -1, -1)
     x = torch.cat((cls_tokens, x), dim=1)
 
+    B, N_total, C = x.shape
+    N_spatial = N_total - 1
+    H = math.isqrt(N_spatial)
+    W = H if H * H == N_spatial else (N_spatial // max(1, H))
+
     num_blocks = len(encoder.blocks)
     for i in range(min(start_block, num_blocks)):
         x = encoder.blocks[i](x)
 
-    if merge_ratio <= 1 or keep_B >= x.shape[1] - 1:
+    if (merge_ratio <= 1 or keep_B >= N_spatial) and not (aux_heads is not None and len(exit_blocks) > 0):
         for i in range(start_block, num_blocks):
             x = encoder.blocks[i](x)
-        return [encoder.norm(x)]
+        normed = [encoder.norm(x)]
+        if return_ee_info:
+            return normed, [], {"attn_counts": [N_total] * num_blocks, "mlp_counts": [N_total] * num_blocks, "k_keep": []}
+        return normed
 
     span_len = routing_refresh_every
     if span_len is None:
         span_len = max(1, num_blocks - start_block) if reuse_routing else 1
 
+    exit_head_map = {int(b): idx for idx, b in enumerate(exit_blocks)} if (aux_heads is not None and exit_blocks) else {}
+    aux_logits_out: List[torch.Tensor] = []
+    attn_counts_runtime: List[int] = [N_total] * min(start_block, num_blocks)
+    mlp_counts_runtime: List[int] = [N_total] * min(start_block, num_blocks)
+    k_keep_history: List[Tuple[int, int]] = []
+    alive_frac_history: List[Tuple[int, float]] = []
+
+    x_grid = x
+    alive_mask = torch.ones((B, N_spatial), device=x.device, dtype=torch.bool)
+    active_idx: Optional[torch.Tensor] = None
+    survive_mask: Optional[torch.Tensor] = None
+    K_keep = N_spatial
+
     i = start_block
     while i < num_blocks:
         span_end = min(i + span_len, num_blocks)
-        x_spatial = x[:, 1:, :]
+
         with torch.no_grad():
             if scoring == "morans_i":
-                s = compute_morans_i(x_spatial.detach())
+                s_full = compute_morans_i(x_grid[:, 1:, :].detach(), grid_size=(H, W))
             elif scoring == "random":
-                s = torch.randn(
-                    x.shape[0],
-                    x_spatial.shape[1],
+                s_full = torch.randn(
+                    B,
+                    N_spatial,
                     device=x.device,
-                    dtype=_autocast_work_dtype(x_spatial),
+                    dtype=_autocast_work_dtype(x_grid),
                 )
             else:
                 raise ValueError(f"Unknown SATA scoring mode: {scoring!r}")
 
+        if i in exit_head_map:
+            aux_logit = aux_heads[exit_head_map[i]](x_grid, H=H, W=W)
+            aux_logits_out.append(aux_logit)
+            if exit_enabled and cbt_thresholds is not None:
+                active_idx, K_keep, alive_mask, survive_mask = _select_uniform_active_tokens(
+                    aux_logits=aux_logit,
+                    s_full=s_full,
+                    alive_mask=alive_mask,
+                    cbt_thresholds=cbt_thresholds,
+                    top_k_context=top_k_context,
+                    min_keep_tokens=min_keep_tokens,
+                    batch_compaction_mode=batch_compaction_mode,
+                )
+                k_keep_history.append((i, K_keep))
+                alive_frac_history.append((i, float(alive_mask.float().mean().item())))
+
+        if active_idx is None:
+            x_span_in = x_grid
+            s_active = s_full
+            keep_B_active = keep_B
+        else:
+            active_exp = active_idx.unsqueeze(-1).expand(-1, -1, C)
+            x_active = torch.gather(x_grid[:, 1:, :], 1, active_exp)
+            x_span_in = torch.cat([x_grid[:, :1, :], x_active], dim=1)
+            s_active = torch.gather(s_full, 1, active_idx)
+            keep_B_active = min(K_keep, max(int(min_keep_B), int(round(float(keep_B_ratio) * K_keep))))
+
+        with torch.no_grad():
             if use_norm1_for_matching:
-                feat_for_match = encoder.blocks[i].norm1(x)[:, 1:, :]
+                feat_for_match = encoder.blocks[i].norm1(x_span_in)[:, 1:, :]
             else:
-                feat_for_match = x_spatial
+                feat_for_match = x_span_in[:, 1:, :]
 
             full_dst_idx, full_inv_counts, counts, num_reduced_total = build_sata_routing(
                 h_spatial=feat_for_match,
-                s=s,
-                keep_B=keep_B,
+                s=s_active,
+                keep_B=keep_B_active,
                 merge_ratio=merge_ratio,
                 random_matching=(scoring == "random"),
                 tau_size=tau_size,
                 return_counts=True,
             )
 
-        x_span_in = x
+        span_blocks = span_end - i
+        attn_counts_runtime.extend([num_reduced_total] * span_blocks)
+        mlp_counts_runtime.extend([num_reduced_total] * span_blocks)
+
         if use_mlerp:
-            x_reduced = merge_tokens_mlerp(x, full_dst_idx, full_inv_counts, counts, num_reduced_total)
+            x_reduced = merge_tokens_mlerp(x_span_in, full_dst_idx, full_inv_counts, counts, num_reduced_total)
         else:
-            x_reduced = merge_tokens_mean(x, full_dst_idx, full_inv_counts, num_reduced_total)
+            x_reduced = merge_tokens_mean(x_span_in, full_dst_idx, full_inv_counts, num_reduced_total)
         x_reduced_in = x_reduced
 
         prop_mask = None
         if proportional_attn:
             work_dtype = _autocast_work_dtype(x_reduced)
-            prop_mask = torch.log(counts.clamp_min(1.0)).to(work_dtype).view(
-                x.shape[0], 1, 1, num_reduced_total
-            )
+            prop_mask = torch.log(counts.clamp_min(1.0)).to(work_dtype).view(B, 1, 1, num_reduced_total)
 
         for j in range(i, span_end):
             x_reduced = encoder.blocks[j](x_reduced, attn_mask=prop_mask)
 
-        x = unmerge_tokens(
+        x_span_out = unmerge_tokens(
             x_reduced,
             full_dst_idx,
             x_span_in=x_span_in,
             x_reduced_in=x_reduced_in,
             unmerge_mode=unmerge_mode,
         )
+
+        # Out-of-place DoViT reconstruction into x_grid (preserves autograd graph on exited tokens)
+        if active_idx is None:
+            x_grid = x_span_out
+        else:
+            x_act_out = x_span_out[:, 1:, :]
+            if x_act_out.dtype != x_grid.dtype:
+                x_act_out = x_act_out.to(x_grid.dtype)
+            x_cls_out = x_span_out[:, :1, :]
+            if x_cls_out.dtype != x_grid.dtype:
+                x_cls_out = x_cls_out.to(x_grid.dtype)
+            if batch_compaction_mode == "max" and survive_mask is not None and B > 1:
+                # Preserve exact frozen representations for padded exited slots in max mode
+                act_is_live = torch.gather(survive_mask, 1, active_idx).unsqueeze(-1)
+                x_act_out = torch.where(act_is_live, x_act_out, x_span_in[:, 1:, :].to(x_grid.dtype))
+            active_exp = active_idx.unsqueeze(-1).expand(-1, -1, C)
+            x_spatial_next = torch.scatter(x_grid[:, 1:, :], 1, active_exp, x_act_out)
+            x_grid = torch.cat([x_cls_out, x_spatial_next], dim=1)
+
         i = span_end
 
-    x = encoder.norm(x)
-    return [x]
+    normed = [encoder.norm(x_grid)]
+    if return_ee_info:
+        ee_info = {
+            "attn_counts": attn_counts_runtime,
+            "mlp_counts": mlp_counts_runtime,
+            "k_keep": k_keep_history,
+            "alive_frac": alive_frac_history,
+        }
+        return normed, aux_logits_out, ee_info
+    return normed
 
 
 def multi_partition_bipartite_merge(
@@ -633,6 +913,17 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         proportional_attn: bool = False,
         unmerge_mode: str = "delta",
         use_norm1_for_matching: bool = True,
+        enable_early_exit: bool = False,
+        exit_blocks: Tuple[int, ...] = (12, 16),
+        cbt_alpha: float = 0.94,
+        cbt_beta: float = 0.998,
+        top_k_context: int = 5,
+        min_keep_tokens: int = 128,
+        train_min_keep_tokens: int = 256,
+        keep_B_ratio: float = 0.25,
+        min_keep_B: int = 64,
+        ee_warmup_epochs: int = 5,
+        batch_compaction_mode: str = "mean",
         **kwargs,
     ):
         super().__init__()
@@ -654,6 +945,26 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         self.proportional_attn = bool(proportional_attn)
         self.unmerge_mode = unmerge_mode
         self.use_norm1_for_matching = bool(use_norm1_for_matching)
+        self.enable_early_exit = bool(enable_early_exit)
+        self.exit_blocks = tuple(int(b) for b in exit_blocks) if self.enable_early_exit else ()
+        self.cbt_alpha = float(cbt_alpha)
+        self.cbt_beta = float(cbt_beta)
+        self.top_k_context = int(top_k_context)
+        self.min_keep_tokens = int(min_keep_tokens)
+        self.train_min_keep_tokens = int(train_min_keep_tokens)
+        self.keep_B_ratio = float(keep_B_ratio)
+        self.min_keep_B = int(min_keep_B)
+        self.ee_warmup_epochs = int(ee_warmup_epochs)
+        self.batch_compaction_mode = str(batch_compaction_mode)
+        self.current_epoch = 0
+        self.force_exit_eval: Optional[bool] = None
+        self.last_aux_logits: List[torch.Tensor] = []
+        self.last_spatial_features: Optional[torch.Tensor] = None
+        self.last_attn_token_counts: Optional[List[int]] = None
+        self.last_mlp_token_counts: Optional[List[int]] = None
+        self.last_ee_info: Optional[dict] = None
+        if self.enable_early_exit and not self.persistent_attn_ffn:
+            raise ValueError("enable_early_exit=True requires persistent_attn_ffn=True")
         use_cache = (
             (not self.persistent_attn_ffn)
             and (
@@ -741,13 +1052,51 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         # ── 5. FCN Decoder ────────────────────────────────────────────────
         self.decoder = PrithviFCNDecoder(in_channels=1024, num_classes=num_classes)
 
+        # ── 6. Optional Span-Boundary Auxiliary Exit Heads (P1 Early Exit)
+        if self.enable_early_exit:
+            self.aux_heads = nn.ModuleList(
+                [
+                    SpatialAuxExitHead(1024, bottleneck_channels, num_classes)
+                    for _ in self.exit_blocks
+                ]
+            )
+            thresh_vals = [self.cbt_alpha] + [self.cbt_beta] * max(1, num_classes - 1)
+            self.register_buffer(
+                "cbt_thresholds", torch.tensor(thresh_vals[:num_classes], dtype=torch.float32)
+            )
+            self.register_buffer(
+                "_ee_activated",
+                torch.tensor(self.ee_warmup_epochs <= 0, dtype=torch.bool),
+            )
+        else:
+            self.aux_heads = None
+
         self._print_param_summary()
 
-    def get_token_counts(self) -> Tuple[List[int], List[int]]:
+    def set_epoch(self, epoch: int) -> None:
+        self.current_epoch = int(epoch)
+        if self.enable_early_exit and self.current_epoch >= self.ee_warmup_epochs:
+            self._ee_activated.fill_(True)
+
+    def _is_exit_active(self) -> bool:
+        if not self.enable_early_exit:
+            return False
+        if self.force_exit_eval is not None:
+            return bool(self.force_exit_eval)
+        return bool(self._ee_activated.item()) or (self.current_epoch >= self.ee_warmup_epochs)
+
+    def get_token_counts(
+        self, attn_counts_override: Optional[List[int]] = None
+    ) -> Tuple[List[int], List[int]]:
         """
         Returns (tokens_per_block, mlp_tokens_per_block) across all 24 blocks
         for exact analytical FLOP calculation.
         """
+        if attn_counts_override is not None:
+            attn_c = [int(x) for x in attn_counts_override]
+            mlp_c = list(attn_c) if self.persistent_attn_ffn else [1025] * len(attn_c)
+            return attn_c, mlp_c
+
         num_blocks = len(self.encoder.blocks)
         N_spatial = 1024
         N_A = ((N_spatial - self.keep_B) // self.merge_ratio) * self.merge_ratio
@@ -813,8 +1162,16 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
         Returns:
             (B, num_classes, 512, 512) segmentation logits.
         """
+        self.last_aux_logits = []
+        self.last_ee_info = None
+        eff_min_keep = (
+            max(self.min_keep_tokens, self.train_min_keep_tokens)
+            if self.training
+            else self.min_keep_tokens
+        )
         if self.persistent_attn_ffn:
-            final_feat = forward_features_persistent_sata(
+            cbt_thresh = getattr(self, "cbt_thresholds", None) if self.enable_early_exit else None
+            out = forward_features_persistent_sata(
                 self.encoder,
                 x,
                 start_block=self.start_block,
@@ -828,7 +1185,25 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
                 proportional_attn=self.proportional_attn,
                 unmerge_mode=self.unmerge_mode,
                 use_norm1_for_matching=self.use_norm1_for_matching,
+                exit_blocks=self.exit_blocks,
+                aux_heads=self.aux_heads,
+                cbt_thresholds=cbt_thresh,
+                top_k_context=self.top_k_context,
+                min_keep_tokens=eff_min_keep,
+                keep_B_ratio=self.keep_B_ratio,
+                min_keep_B=self.min_keep_B,
+                exit_enabled=self._is_exit_active(),
+                batch_compaction_mode=self.batch_compaction_mode,
+                return_ee_info=self.enable_early_exit,
             )
+            if self.enable_early_exit:
+                final_feat, aux_logits, ee_info = out
+                self.last_aux_logits = aux_logits
+                self.last_ee_info = ee_info
+                self.last_attn_token_counts = ee_info["attn_counts"]
+                self.last_mlp_token_counts = ee_info["mlp_counts"]
+            else:
+                final_feat = out
         else:
             if self._routing_cache is not None:
                 self._routing_cache.clear()
@@ -838,5 +1213,6 @@ class PrithviFCNSataTopoLoRASegmentor(nn.Module):
             final_feat = [feats[23]]
         spatial_feat = self.encoder.prepare_features_for_image_model(final_feat)[0]
         refined_feat = self.spatial_adapter(spatial_feat)
+        self.last_spatial_features = refined_feat
         return self.decoder(refined_feat)
 

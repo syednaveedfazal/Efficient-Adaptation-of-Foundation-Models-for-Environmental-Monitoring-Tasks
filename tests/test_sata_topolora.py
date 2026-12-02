@@ -11,6 +11,9 @@ from src.models.sata_topolora import (
     multi_partition_bipartite_merge,
     SataMultiMergeBlock,
     SpatialConvAdapter,
+    SpatialAuxExitHead,
+    _select_uniform_active_tokens,
+    calibrate_cbt_thresholds,
     PrithviFCNSataTopoLoRASegmentor,
     _load_prithvi_mae_module,
 )
@@ -570,6 +573,165 @@ def test_persistent_attn_ffn_unfrozen_lora_and_fold():
     assert not any("lora_" in n for n, _ in model.named_parameters())
     assert (b0_before - b0_after).abs().max().item() < 1e-5
     assert out_folded.shape == (1, 2, 512, 512) and torch.isfinite(out_folded).all()
+
+
+def test_p1_ee_dtpo_protection_and_burn_survival():
+    """Verify DToP top-k protection under 99% bg bias and burn-token survival in BS=4 batch compaction."""
+    torch.manual_seed(0)
+    B, N_spatial, H, W = 4, 1024, 32, 32
+    alive_mask = torch.ones((B, N_spatial), dtype=torch.bool)
+    s_full = torch.ones((B, N_spatial), dtype=torch.float32) * 2.0  # mostly smooth background
+
+    # Create high-confidence background (99%) everywhere, except:
+    # - Image 0 has 300 predicted burn tokens (pred_cls == 1, prob 0.999 > beta=0.998)
+    # - Images 1,2,3 have only 10 high-confidence burn tokens (p_max ~ 0.999)
+    aux_logits = torch.zeros((B, 2, H, W), dtype=torch.float32)
+    aux_logits[:, 0, :, :] = 8.0   # P(bg) ~ 0.9997 > alpha=0.94 -> eligible to exit
+    aux_logits[:, 1, :, :] = 0.0
+
+    # Place 300 burn tokens on Image 0 and 10 on Images 1..3
+    aux_logits_flat = aux_logits.flatten(2)  # (B, 2, 1024)
+    aux_logits_flat[0, 0, :300] = 0.0
+    aux_logits_flat[0, 1, :300] = 8.0  # p_burn ~ 0.9997 > 0.998
+    for b in (1, 2, 3):
+        aux_logits_flat[b, 0, :10] = 0.0
+        aux_logits_flat[b, 1, :10] = 8.0
+    aux_logits = aux_logits_flat.reshape(B, 2, H, W)
+
+    thresh = torch.tensor([0.94, 0.998], dtype=torch.float32)
+    active_idx, K_keep, next_alive, survive = _select_uniform_active_tokens(
+        aux_logits=aux_logits,
+        s_full=s_full,
+        alive_mask=alive_mask,
+        cbt_thresholds=thresh,
+        top_k_context=5,
+        min_keep_tokens=128,
+        batch_compaction_mode="mean",
+    )
+
+    assert active_idx.shape == (B, K_keep)
+    # In images 1..3, all 10 burn tokens are confident (>0.998) -> DToP top_k=5 must protect 5 burn + 5 bg tokens
+    assert int(survive[1].sum().item()) == 10
+    # In image 0, top_k=5 burn tokens stay in survive_mask; even under mean compaction (K_keep >= 128),
+    # all top-5 protected burn tokens AND top predicted burn tokens (up to K_keep) MUST be in active_idx
+    kept0 = set(active_idx[0].tolist())
+    assert len(kept0 & set(range(300))) >= min(K_keep, 300)
+    # Top-5 burn + top-5 bg protected on images 1..3
+    kept1 = set(active_idx[1].tolist())
+    assert len(kept1 & set(range(10))) >= 5
+
+
+def test_p1_ee_proportional_keep_b_and_small_k_routing():
+    """Verify proportional keep_B_active and zero-crash routing across K_keep=64..1024."""
+    torch.manual_seed(1)
+    for K in (64, 65, 67, 68, 128, 256, 320, 512, 768, 1024):
+        keep_B_active = min(K, max(64, int(round(0.25 * K))))
+        h = torch.randn(2, K, 64)
+        s = torch.randn(2, K)
+        dst_idx, inv_c, counts, n_red = build_sata_routing(
+            h_spatial=h, s=s, keep_B=keep_B_active, merge_ratio=4, return_counts=True
+        )
+        assert dst_idx.shape == (2, 1 + K)
+        assert inv_c.shape == (2, n_red, 1)
+        assert torch.allclose(counts.sum(dim=1), torch.tensor([float(1 + K)] * 2))
+        x = torch.randn(2, 1 + K, 64)
+        x_m = merge_tokens_mlerp(x, dst_idx, inv_c, counts, n_red)
+        assert x_m.shape == (2, n_red, 64) and torch.isfinite(x_m).all()
+
+
+def test_p1_ee_forward_backward_warmup_and_fold():
+    """Verify DoViT reconstruction (B,1024,32,32), warmup toggle, grads through exit, and LoRA folding."""
+    torch.manual_seed(9)
+    model = PrithviFCNSataTopoLoRASegmentor(
+        weights_path="",
+        num_classes=2,
+        keep_B=256,
+        merge_ratio=4,
+        start_block=8,
+        lora_rank=8,
+        lora_alpha=8,
+        bottleneck_channels=256,
+        routing_refresh_every=4,
+        persistent_attn_ffn=True,
+        freeze_attn_lora=False,
+        use_mlerp=True,
+        proportional_attn=True,
+        unmerge_mode="delta",
+        enable_early_exit=True,
+        exit_blocks=(12, 16),
+        cbt_alpha=0.55,   # low enough that random weights trigger actual early exits
+        cbt_beta=0.998,
+        top_k_context=5,
+        min_keep_tokens=128,
+        train_min_keep_tokens=256,
+        ee_warmup_epochs=5,
+        randomized=True,
+    )
+    assert len(model.aux_heads) == 2
+    assert isinstance(model.aux_heads[0], SpatialAuxExitHead)
+
+    x = torch.randn(2, 6, 512, 512)
+    model.train()
+
+    # Epoch 0 (< ee_warmup_epochs=5): aux_heads must run, but tokens stay 1024 active -> 449 merged
+    model.set_epoch(0)
+    assert not model._is_exit_active()
+    out0 = model(x)
+    assert out0.shape == (2, 2, 512, 512)
+    assert len(model.last_aux_logits) == 2
+    assert all(a.shape == (2, 2, 32, 32) for a in model.last_aux_logits)
+    assert model.last_spatial_features.shape == (2, 1024, 32, 32)
+    assert model.last_ee_info["k_keep"] == []
+    assert model.last_attn_token_counts == [1025] * 8 + [449] * 16
+
+    # Backprop during warmup through both main and aux heads
+    loss0 = out0.sum() + sum(a.sum() for a in model.last_aux_logits)
+    loss0.backward()
+    assert model.aux_heads[0].head[0].weight.grad is not None
+    model.zero_grad()
+
+    # Epoch 5 (>= ee_warmup_epochs=5): dynamic exit active -> K_keep drops below 1024 cleanly + grads work
+    model.set_epoch(5)
+    assert model._is_exit_active()
+    out5 = model(x)
+    assert out5.shape == (2, 2, 512, 512)
+    assert model.last_spatial_features.shape == (2, 1024, 32, 32)
+    assert len(model.last_ee_info["k_keep"]) == 2
+    loss5 = out5.sum() + sum(a.sum() for a in model.last_aux_logits)
+    loss5.backward()
+    assert model.encoder.blocks[8].attn.qkv.lora_B.default.weight.grad is not None
+    assert model.encoder.blocks[12].mlp.fc2.lora_B.default.weight.grad is not None
+    assert model.aux_heads[1].head[0].weight.grad is not None
+
+    # Fold LoRA weights -> SpatialAuxExitHeads remain intact & eval forward runs cleanly
+    model.eval()
+    for blk in model.encoder.blocks:
+        for p_attr in (blk.attn.qkv, blk.attn.proj, blk.mlp.fc1, blk.mlp.fc2):
+            if hasattr(p_attr, "lora_B"):
+                p_attr.lora_B.default.weight.data.normal_(0.0, 0.02)
+    with torch.no_grad():
+        # Verify exact folded parity without discrete threshold boundary jitter first
+        model.force_exit_eval = False
+        logits_before = model(x)
+        model.fold_lora_for_inference()
+        logits_after = model(x)
+        assert len(model.aux_heads) == 2
+        assert not any("lora_" in n for n, _ in model.named_parameters())
+        assert (logits_before - logits_after).abs().max().item() < 1e-4
+
+        # Verify folded model still executes dynamic early exit cleanly
+        model.force_exit_eval = True
+        logits_ee_folded = model(x)
+        assert logits_ee_folded.shape == (2, 2, 512, 512) and torch.isfinite(logits_ee_folded).all()
+        assert len(model.last_ee_info["k_keep"]) == 2
+        model.force_exit_eval = None
+
+    # Check CBT calibration helper on tiny synthetic loader
+    loader = [(torch.randn(2, 6, 512, 512), torch.zeros(2, 512, 512, dtype=torch.long))]
+    glob_t, head_t = calibrate_cbt_thresholds(model, loader, torch.device("cpu"), alpha=0.92, beta=0.998)
+    assert len(glob_t) == 2 and len(head_t) == 2
+    assert 0.92 <= min(glob_t) <= max(glob_t) <= 0.998
+
 
 
 

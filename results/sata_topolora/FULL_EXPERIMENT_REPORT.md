@@ -131,6 +131,25 @@ To break past FFN-only SATA's `~12%` Amdahl ceiling *and* eliminate the `-2.62 p
 
 ---
 
+## 7B. Phase 7: P1 — Span-Boundary Token Early Exit on Exp 1B (`DoViT R + SpatialAuxExitHead + CBT + DToP Top-k`)
+
+Stacking input-adaptive, span-boundary token early exit onto **Exp 1B** (`prithvi_fcn_sata_exp1b_ee_b12_16` & `prithvi_fcn_sata_exp1b_ee_b8_12_16`) with `SpatialAuxExitHead` (`LN + 1×1 + DWConv3×3 + 1×1`), out-of-place `DoViT` full-grid reconstruction $\mathcal{R}$, asymmetric `CBT` thresholds (`[α, 0.998]`, calibrated strictly on the 54 training scenes), `DToP` top-$k=5$ per-class context protection, `5`-epoch warmup (`train_min_keep_tokens=256`, eval `min_keep_tokens=128`), and 24L LoRA teacher KD (`distill_weight=0.4`, `feat_distill=0.25`, `aux_loss_weight=0.5`):
+
+| P1 Variant (`10%` Split, `seed=42`, Folded A40) | Exit Blocks | Lightning Val Burn IoU ↑ | Pooled Burn IoU (`BS=1` / `BS=4 max`) | Real 100-Scene `2×MAC` GFLOPs | Avg `K_keep` per Exit | `BS=4` Latency (`ms/img`) | `BS=4` Thru. (`img/s`) | Peak Train VRAM |
+|---|---|---:|---:|---:|---|---:|---:|---:|
+| *Ref: `Exp 1B Step 3` (No EE)* | — | 0.6681 | — | 444.83 | 1024 | 9.00 ms | 111.2 | 4,348 MB |
+| **P1-Conservative (`{12, 16}`, `PropAttn`, `α=0.98`)** | `12, 16` | **0.6839** | **0.7246** / 0.7213 | **334.35** (`-54.2%`) | `237.3 → 177.1` | 8.09 ms | 123.6 | 6,225 MB |
+| **P1-Conservative (`{12, 16}`, `NoProp`, `α=0.98`)** | `12, 16` | **0.6839*** | **0.7239** | **333.79** (`-54.3%`) | `230.1 → 173.1` | **7.88 ms** | **126.9** | 6,225 MB |
+| **P1-Balanced (`{8, 12, 16}`, `PropAttn`, `α=0.88`)** | `8, 12, 16` | **0.6680** | 0.7194 / 0.7139 | **292.43** (`-60.0%`) | `172.2 → 160.2 → 149.9` | **7.49–7.88 ms** | **126.9–133.6** | 6,290 MB |
+| **P1-Balanced (`{8, 12, 16}`, `NoProp`, `α=0.88`)** | `8, 12, 16` | **0.6680*** | **0.7211** | **291.96** (`-60.0%`) | `172.2 → 158.4 → 147.9` | **7.70 ms** | **129.9** | 6,290 MB |
+
+- **New #1 `10%`-Split Pareto Champion (`P1-Conservative {12, 16}`):** Reaches **`0.6839` Lightning val Burn IoU** (`0.8257` Mean IoU, `0.7961` Dice, `97.09%` Pixel Acc) — beating `Exp 1B Step 3` (`+1.58 pp`), `Prithvi LoRA r=8` (`+1.12 pp`), and even its own `0.6792` 24L LoRA teacher (`+0.47 pp`), while running **`-54.3%` fewer GFLOPs (`333.8` vs. `730.4`)** and **`-32.8%` faster at `BS=4` (`7.88` vs. `11.73 ms/img`)**.
+- **Beats `Prithvi-12L Distilled` in GFLOPs AND Accuracy (`P1-Balanced {8, 12, 16}`):** Cuts real forward compute down to **`291.96` GFLOPs (`-60.0%` vs. 24L, `-20.9%` fewer GFLOPs than `12L Distilled`)** at **`7.49–7.70 ms/img`** (`129.9–133.6 img/s`) while matching `Exp 1B Step 3` (`0.6680` vs. `0.6681`) and beating `12L Distilled` (`0.6475`) by **`+2.05 pp`**.
+- **Stratified Recall & Adaptive Compute (`p1_ee_b12_16_eval.json`, `α=0.98`):** Automatically exits `86.2–86.6%` of tokens on small `<5%` burn scenes (`82.6–83.6%` Burn Recall) while retaining `2.6×` more active tokens (`367.1` vs. `137.5`, `64.2%` exit) on large `>15%` burn scenes (`0.7633` Burn IoU, `92.39%` Precision). `DToP` `top_k=5` improved pooled IoU over `top_k=0` on both `{12, 16}` (`+0.04 pp`) and `{8, 12, 16}` (`+0.26 pp`), and `BS=4 max` compaction prevented `BS=4 mean` truncation (`+0.32 pp` on `{12, 16}`, `+0.19 pp` on `{8, 12, 16}`).
+- **Note on `BS=1` latency:** Because 2–3 scalar `.item()` syncs and auxiliary conv/compaction ops do not amortize at batch size 1, `BS=1` latency (`15.02–19.72 ms/img`) is slower than static `Exp 1B` (`11.42–12.19 ms/img`), whereas `BS=4` throughput wins decisively (`7.49–8.09` vs. `8.74–9.00 ms/img`).
+
+---
+
 ## 8. Master Summary Table — All Experiments (`10%` Label Budget, `seed=42`, `NVIDIA A40`)
 
 *Legend: `Fwd GFLOPs` = uniform `2 × MAC` forward GFLOPs from `FlopCounterMode` (analytic fallback marked `†`); `Train GFLOPs` = `flops.py` student `fwd + bwd` (note: online KD runs also incur `+728` GFLOPs/step for the frozen 24L teacher forward pass); `*` = folded-weight deployment equivalent of the corresponding LoRA checkpoint.*
@@ -168,6 +187,10 @@ To break past FFN-only SATA's `~12%` Amdahl ceiling *and* eliminate the `-2.62 p
 | 29 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 2: Persistent Ref-4 +MLERP (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | **11.42** | **8.74** | **114.4** | **0.6669** | 0.7838 | 0.8169 | **97.02%** |
 | 30 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (Folded)` | 6.04M / 306.78M | **444.83** | 886.38 | **4,348** | 12.19 | **9.00** | **111.2** | **0.6681** | **0.7841** | **0.8171** | 96.95% |
 | 31 | **Exp 1B (Attn+FFN)** | `Exp 1B Step 3: Full +MLERP +PropAttn (SDPA)` | 6.04M / 309.92M | 448.86 | 886.38 | **4,348** | 24.04 | 15.41 | 64.9 | **0.6681** | **0.7841** | **0.8171** | 96.95% |
+| 32 | **P1 (Span Early Exit)** | `P1-Conservative {12,16} +KD (Folded, PropAttn)` | 6.57M / 307.31M | **334.35** | 886.38 | 6,225 | 15.02 | **8.09** | **123.6** | **0.6839** | **0.7961** | **0.8257** | **97.09%** |
+| 33 | **P1 (Span Early Exit)** | `P1-Conservative {12,16} +KD (Folded, NoProp)` | 6.57M / 307.31M | **333.79** | 886.38 | 6,225 | 16.96 | **7.88** | **126.9** | **0.6839*** | **0.7961*** | **0.8257*** | **97.09%*** |
+| 34 | **P1 (Span Early Exit)** | `P1-Balanced {8,12,16} +KD (Folded, BS=4 max)` | 6.84M / 307.58M | **292.43** | 886.38 | 6,290 | 19.74 | **7.49** | **133.6** | **0.6680** | 0.7840 | 0.8170 | 96.97% |
+| 35 | **P1 (Span Early Exit)** | `P1-Balanced {8,12,16} +KD (Folded, NoProp)` | 6.84M / 307.58M | **291.96** | 886.38 | 6,290 | 18.67 | **7.70** | **129.9** | **0.6680*** | 0.7840* | 0.8170* | 96.97%* |
 
 ### Additional Label-Budget Scaling Results (`seed=42`, `1%` / `10%` / `25%` / `50%` / `100%`)
 
@@ -177,13 +200,26 @@ To break past FFN-only SATA's `~12%` Amdahl ceiling *and* eliminate the `-2.62 p
 | `Prithvi 24L Full-FT` | **0.4887** | 0.6712 | 0.7193 | — | 0.7933 |
 | `Prithvi 24L LoRA r=8` | 0.4416 | **0.6727** | **0.7319** | — | **0.7986** |
 | `4:1 SATA + TopoLoRA (v1, FFN-Only)` | 0.2689 | 0.6538 *(v2: 0.6593)* | 0.6949 | — | — |
-| **`Exp 1B Step 2: Attn+FFN + MLERP (r=8)`** | **0.4651** | **0.6669** | **0.7163** | **0.7568** | **0.7848** |
+| `Exp 1B Step 2: Attn+FFN + MLERP (r=8)` | 0.4651 | 0.6669 | 0.7163 | **0.7568** | 0.7848 |
+| **`P1-Conservative {12, 16} + KD (Matched Teacher)`** | 0.4145 *(445.9 GF, 9.38 ms)* | **0.6839** *(333.8 GF, 7.88 ms)* | **0.7317** *(329.5 GF, 7.78 ms)* | — | **0.7995** *(325.7 GF, 7.83 ms)* |
+
+### 3-Seed Multi-Budget Comparison (`seeds 42, 123, 456`, Mean ± SD Burn IoU)
+
+| Label Budget | `Prithvi 24L LoRA r=8` *(11.73 ms folded / 21.32 ms unfolded)* | **`P1-Conservative {12, 16} + KD`** *(7.80 ms folded, 10–100%)* | Δ vs. `LoRA r=8` | P1 Real `2×MAC` GFLOPs (Mean) | P1 `BS=4` Latency (`NoProp`, Mean) |
+|---:|---:|---:|---:|---:|---:|
+| **1%** (`5` scenes) | `0.3586 ± 0.1160` | `0.3548 ± 0.0800` | `-0.38 pp` | `436.89` | `9.24 ms/img` |
+| **10%** (`54` scenes) | `0.6889 ± 0.0147` | **`0.7006 ± 0.0163`** | **`+1.17 pp`** *(wins 3/3 seeds)* | **`331.22`** *(-54.7%)* | **`7.89 ms/img`** *(126.8 img/s)* |
+| **25%** (`135` scenes) | `0.7482 ± 0.0150` | `0.7430 ± 0.0107` | `-0.52 pp` | **`327.98`** *(-55.1%)* | **`7.82 ms/img`** *(128.0 img/s)* |
+| **100%** (`540` scenes) | `0.7972 ± 0.0013` | **`0.7980 ± 0.0039`** | **`+0.09 pp`** | **`325.38`** *(-55.5%)* | **`7.71 ms/img`** *(129.8 img/s)* |
+
+Plot: [p1_conservative_vs_lora_r8_3seed_bar.png](file:///home/s07akhan/EAFM/results/plots/p1_conservative_vs_lora_r8_3seed_bar.png).
 
 ---
 
 ## 9. Final Practical Recommendations
 
-- **Best Accuracy-Efficiency 24L ViT (`0.6681` Burn IoU at `9.00 ms/img`):** Deploy **Exp 1B (`4:1 Persistent Attn+FFN Refresh-4 + MLERP + PropAttn`, Folded)** — recovers within **`0.46 pp`** of full unmerged `Prithvi LoRA r=8` (`0.6727`), cuts uniform GFLOPs by **`-39.1%`** (`444.83`), runs **`23%` faster** than Folded 24L (`9.00` vs. `11.68 ms/img` at `BS=4`, or **`8.74 ms/img` / `114.4 img/s`** at `0.6669` IoU without `PropAttn`), and uses **`-27.9%` less training VRAM (`4,348 MB`)**.
+- **Overall #1 Accuracy + Batched Throughput 24L ViT (`0.6839` Burn IoU at `7.88 ms/img` `BS=4`, `333.8` GFLOPs):** Deploy **P1-Conservative (`{12, 16}` Span-Boundary Early Exit on Exp 1B, Folded, `NoProp`, `α=0.98`)** — beats full `Prithvi LoRA r=8` by **`+1.12 pp`** (and `Exp 1B` by `+1.58 pp`) while cutting forward FLOPs **`-54.3%`** and `BS=4` latency **`-32.8%`** (`126.9 img/s`). For even lower FLOPs (**`292.0` GFLOPs**, `-60.0%` vs. 24L, **`7.49–7.70 ms/img`**), deploy **P1-Balanced (`{8, 12, 16}`)** (`0.6680` Burn IoU).
+- **Best Single-Image (`BS=1`) & Lowest-VRAM 24L ViT (`0.6669–0.6681` Burn IoU at `11.42–12.19 ms/img` `BS=1`, `4,348 MB` train VRAM):** Deploy **Exp 1B (`4:1 Persistent Attn+FFN Refresh-4 + MLERP`, Folded)** — avoids `BS=1` early-exit `.item()` sync overhead (`11.42 ms/img` `BS=1` / `8.74 ms/img` `BS=4` without `PropAttn`, no teacher needed during training).
 - **Maximum Accuracy Baseline (`0.6727` Burn IoU):** Deploy **`Prithvi 24L LoRA (Folded Weights)`** — `12.57 ms/img` (`BS=1`) / `11.68 ms/img` (`BS=4`).
 - **Zero-Retraining Speedup Beyond Folded 24L (`8.81 ms/img`):** Apply **Step 0 Post-Hoc Persistent `4:1` Attn+FFN (`Refresh-4 + Delta + MLERP + PropAttn`)** directly to a folded `Prithvi LoRA r=8` checkpoint — reaches **`0.6670` Burn IoU** (`8.81 ms/img`, `113.5 img/s` at `BS=4`) with zero retraining.
 - **Best Real-Time High-Throughput ViT (`6.11 ms/img`, `163.7 img/s`, `1.91×` faster than Folded 24L):** Deploy **`Prithvi-12L Distilled (LoRA r=32 + LN, folded)`** — matches `12L Full-FT` (**`0.6475`** Burn IoU, `96.83%` Pixel Acc) with `-94.4%` fewer trainable params and `4,734 MB` peak train VRAM.
