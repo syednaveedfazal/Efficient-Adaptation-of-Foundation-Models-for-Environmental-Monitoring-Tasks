@@ -1,0 +1,73 @@
+firstk12_mid 010 42 12 mid First-12 + mid merge
+24l_exp1b 010 42 24 late 24L + Exp 1B merge
+firstk6_mid 010 42 6 mid First-6 + mid merge (main)
+p100m_lora_r8 010 42 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 010 123 24 late 24L + Exp 1B merge
+firstk6_mid 010 123 6 mid First-6 + mid merge (main)
+p100m_lora_r8 010 123 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 010 456 24 late 24L + Exp 1B merge
+firstk6_mid 010 456 6 mid First-6 + mid merge (main)
+p100m_lora_r8 010 456 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 100 42 24 late 24L + Exp 1B merge
+firstk6_mid 100 42 6 mid First-6 + mid merge (main)
+p100m_lora_r8 100 42 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 100 123 24 late 24L + Exp 1B merge
+firstk6_mid 100 123 6 mid First-6 + mid merge (main)
+p100m_lora_r8 100 123 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 100 456 24 late 24L + Exp 1B merge
+firstk6_mid 100 456 6 mid First-6 + mid merge (main)
+p100m_lora_r8 100 456 12 none Prithvi-100M-TL LoRA r8
+24l_exp1b 025 42 24 late 24L + Exp 1B merge
+firstk6_mid 025 42 6 mid First-6 + mid merge (main)
+p100m_lora_r8 025 42 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 025 42 24 none 24L LoRA r8
+firstk12 025 42 12 none First-12 no KD
+firstk6 025 42 6 none First-6 no KD
+24l_exp1b 025 123 24 late 24L + Exp 1B merge
+firstk6_mid 025 123 6 mid First-6 + mid merge (main)
+p100m_lora_r8 025 123 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 025 123 24 none 24L LoRA r8
+firstk12 025 123 12 none First-12 no KD
+firstk6 025 123 6 none First-6 no KD
+24l_exp1b 025 456 24 late 24L + Exp 1B merge
+firstk6_mid 025 456 6 mid First-6 + mid merge (main)
+p100m_lora_r8 025 456 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 025 456 24 none 24L LoRA r8
+firstk12 025 456 12 none First-12 no KD
+firstk6 025 456 6 none First-6 no KD
+24l_exp1b 001 42 24 late 24L + Exp 1B merge
+firstk6_mid 001 42 6 mid First-6 + mid merge (main)
+p100m_lora_r8 001 42 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 001 42 24 none 24L LoRA r8
+firstk12 001 42 12 none First-12 no KD
+firstk6 001 42 6 none First-6 no KD
+24l_exp1b 001 123 24 late 24L + Exp 1B merge
+firstk6_mid 001 123 6 mid First-6 + mid merge (main)
+p100m_lora_r8 001 123 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 001 123 24 none 24L LoRA r8
+firstk12 001 123 12 none First-12 no KD
+firstk6 001 123 6 none First-6 no KD
+24l_exp1b 001 456 24 late 24L + Exp 1B merge
+firstk6_mid 001 456 6 mid First-6 + mid merge (main)
+p100m_lora_r8 001 456 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 001 456 24 none 24L LoRA r8
+firstk12 001 456 12 none First-12 no KD
+firstk6 001 456 6 none First-6 no KD
+24l_exp1b 050 42 24 late 24L + Exp 1B merge
+firstk6_mid 050 42 6 mid First-6 + mid merge (main)
+p100m_lora_r8 050 42 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 050 42 24 none 24L LoRA r8
+firstk12 050 42 12 none First-12 no KD
+firstk6 050 42 6 none First-6 no KD
+24l_exp1b 050 123 24 late 24L + Exp 1B merge
+firstk6_mid 050 123 6 mid First-6 + mid merge (main)
+p100m_lora_r8 050 123 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 050 123 24 none 24L LoRA r8
+firstk12 050 123 12 none First-12 no KD
+firstk6 050 123 6 none First-6 no KD
+24l_exp1b 050 456 24 late 24L + Exp 1B merge
+firstk6_mid 050 456 6 mid First-6 + mid merge (main)
+p100m_lora_r8 050 456 12 none Prithvi-100M-TL LoRA r8
+24l_lora_r8 050 456 24 none 24L LoRA r8
+firstk12 050 456 12 none First-12 no KD
+firstk6 050 456 6 none First-6 no KD
