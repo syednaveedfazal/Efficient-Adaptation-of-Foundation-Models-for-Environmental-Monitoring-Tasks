@@ -19,6 +19,7 @@ from src.models.dinov2_cls import DinoV2Classifier
 from src.models.cnn import CNNClassifier
 from src.models.sata_topolora import PrithviFCNSataTopoLoRASegmentor
 from src.models.distill_models import ResNet18FCNSegmentor, PrithviDistilledSegmentor
+from src.models.depth_merge import PrithviFirstKSegmentor
 
 MODEL_REGISTRY: dict = {
     "unet_scratch":        UNet,
@@ -73,6 +74,8 @@ MODEL_REGISTRY: dict = {
     "prithvi_fcn_distill_12l_base_lora":     PrithviDistilledSegmentor,
     "prithvi_fcn_distill_12l_base_lora_r32": PrithviDistilledSegmentor,
     "prithvi_fcn_distill_12l_lora_r32":      PrithviDistilledSegmentor,
+    # Depth/merge study: first-k truncated Prithvi (+ optional Exp 1B merging), 300M or 100M-TL
+    "prithvi_firstk":                        PrithviFirstKSegmentor,
 }
 
 

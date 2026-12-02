@@ -135,6 +135,35 @@ class SegmentationModule(pl.LightningModule):
                 raise ValueError("feat_distill_mid > 0 requires feat_distill_pairs")
             self._teacher_holder = (build_teacher(cfg),)
         self.aux_loss_weight = float(cfg.get("aux_loss_weight", 0.0))
+        # Optional slim checkpoints (opt-in, trainer.slim_checkpoint: true): drop frozen
+        # parameters (rebuilt identically from the pretrained file at construction) and
+        # optimizer/scheduler state. Loading then tolerates exactly those missing keys.
+        self.slim_checkpoint = bool(cfg.get("trainer", {}).get("slim_checkpoint", False))
+        if self.slim_checkpoint:
+            self.strict_loading = False
+
+    def on_save_checkpoint(self, checkpoint: dict) -> None:
+        if not self.slim_checkpoint:
+            return
+        frozen = {n for n, p in self.named_parameters() if not p.requires_grad}
+        checkpoint["state_dict"] = {k: v for k, v in checkpoint["state_dict"].items() if k not in frozen}
+        checkpoint.pop("optimizer_states", None)
+        checkpoint.pop("lr_schedulers", None)
+        checkpoint["slim_checkpoint"] = True
+
+    def on_load_checkpoint(self, checkpoint: dict) -> None:
+        if not checkpoint.get("slim_checkpoint"):
+            return
+        frozen = {n for n, p in self.named_parameters() if not p.requires_grad}
+        expected = set(self.state_dict().keys())
+        got = set(checkpoint["state_dict"].keys())
+        bad_missing = (expected - got) - frozen
+        unexpected = got - expected
+        if bad_missing or unexpected:
+            raise RuntimeError(
+                f"slim checkpoint mismatch: missing non-frozen={sorted(bad_missing)[:5]} "
+                f"unexpected={sorted(unexpected)[:5]}"
+            )
 
     @property
     def teacher(self):
