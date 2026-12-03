@@ -313,20 +313,25 @@ def label_scaling(g, models, color):
 
 
 def iou_vs_latency(g, lat, models, color, b):
-    fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=150)
+    fig, ax = plt.subplots(figsize=(9.4, 4.6), dpi=150)
+    placed = []  # (x, y) of labels already drawn, to push near-colliding labels below their point
+    pts = []
     for arch, label in models:
         m, s, n = agg(g.get((arch, b), {}), "test_burn_iou_pooled")
-        if not n:
-            continue
-        x = ms(lat, arch)
+        if n:
+            pts.append((ms(lat, arch), m, s, arch, label))
+    yr = (max(p[1] for p in pts) - min(p[1] for p in pts)) or 0.01
+    for x, m, s, arch, label in sorted(pts):
         ax.errorbar([x], [m], yerr=[s], color=color[arch], marker="o", markersize=8, capsize=3, linewidth=2,
                     markeredgecolor="white", markeredgewidth=2, label=label)
-        ax.annotate(label, (x, m), xytext=(7, 4), textcoords="offset points", fontsize=8, color=TEXT)
+        clash = any(abs(x - px) < 1.5 and abs(m - py) < 0.12 * yr for px, py in placed)
+        ax.annotate(label, (x, m), xytext=(7, -12 if clash else 4), textcoords="offset points", fontsize=8, color=TEXT)
+        placed.append((x, m))
     ax.set_xlabel("Latency, ms/img (A40, BS 4, bf16, LoRA folded)")
     ax.set_ylabel("Test burn IoU (pooled), mean ± std")
     ax.set_title(f"Accuracy vs latency — {b}% labels", color=TEXT, fontsize=11, loc="left")
     ax.set_xlim(left=0)
-    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     _style(ax)
     fig.tight_layout(); fig.savefig(OUT / f"iou_vs_latency_{b:03d}.png"); plt.close(fig)
 

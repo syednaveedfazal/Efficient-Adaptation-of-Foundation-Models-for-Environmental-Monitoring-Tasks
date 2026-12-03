@@ -14,3 +14,8 @@ Seed 42 runs often peak at epochs 15–17 and early-stop; several seed 123/456 r
 
 **Stage 2 (done 21:50).** First-6, 10%, seed 42, val: none 0.653, mid 0.675 (2.43 ms), dense 0.660 (2.75 ms); `late` = no merging on k=6. → **schedule = mid** (fastest within 1 pt).
 **Stage 3 submitted (21:55).** 72 runs (+ First-12 + mid, seed 42, 10%), order 10 → 100 → 25 → 1 → 50; `jobs_stage3.txt`.
+
+**Stage 3 (done 2026-12-03).** 73 runs, 11.3 GPU-h (estimate 22.1), no failures after ECC resubmits.
+Main model (First-6 + mid, 2.43 ms, 4.8× faster) misses the main claim: −2.5 / −3.0 / −0.6 pts vs 24L at 10 / 25 / 100%.
+Prithvi-100M (4.19 ms) is more accurate than the main model at every budget. Open: extra 1% seeds (rule triggered, needs decision).
+**Phase 6.** `REPORT.md` + `label_scaling.png`, `iou_vs_latency_010/100.png`, `depth_curve.png`, `report_tables.md`.
