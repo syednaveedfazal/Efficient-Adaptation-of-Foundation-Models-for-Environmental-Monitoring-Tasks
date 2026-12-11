@@ -20,6 +20,7 @@ from src.models.cnn import CNNClassifier
 from src.models.sata_topolora import PrithviFCNSataTopoLoRASegmentor
 from src.models.distill_models import ResNet18FCNSegmentor, PrithviDistilledSegmentor
 from src.models.depth_merge import PrithviFirstKSegmentor
+from src.models.cts_prithvi import PrithviFCNCTSSegmentor
 
 MODEL_REGISTRY: dict = {
     "unet_scratch":        UNet,
@@ -76,6 +77,8 @@ MODEL_REGISTRY: dict = {
     "prithvi_fcn_distill_12l_lora_r32":      PrithviDistilledSegmentor,
     # Depth/merge study: first-k truncated Prithvi (+ optional Exp 1B merging), 300M or 100M-TL
     "prithvi_firstk":                        PrithviFirstKSegmentor,
+    # Content-aware Token Sharing (CTS, CVPR 2023) competitor
+    "prithvi_fcn_cts":                       PrithviFCNCTSSegmentor,
 }
 
 

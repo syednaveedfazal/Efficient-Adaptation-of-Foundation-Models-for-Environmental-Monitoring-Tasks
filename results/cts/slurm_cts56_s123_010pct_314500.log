@@ -1,0 +1,108 @@
+=== [CTS-56% seed=123 010pct] Stage 1: Training matched CTSPolicyNet (epochs=80, bs=8) on node-03.bender ===
+W1206 14:11:59.675000 202437 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Unexpected keys (bn2.num_batches_tracked, bn2.bias, bn2.running_mean, bn2.running_var, bn2.weight, classifier.bias, classifier.weight, conv_head.weight) found while loading pretrained weights. This may be expected if model is being adapted.
+[PolicyNet] Using split data/splits/seed_123/split_010pct.json (54 scenes, seed=123)
+[training] 54 scene-mask pairs loaded (subset of 54 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+W1206 14:12:07.810000 202466 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Epoch 001/80 | tr_loss=1.0306 | val_loss=1.8390 | P@103=94.20% | P@156=93.03% (hard25=86.76%) | b_rec=93.2%
+Epoch 010/80 | tr_loss=0.6351 | val_loss=0.5924 | P@103=97.57% | P@156=96.71% (hard25=91.95%) | b_rec=79.2%
+Epoch 020/80 | tr_loss=0.5220 | val_loss=0.5491 | P@103=98.28% | P@156=97.58% (hard25=93.52%) | b_rec=82.0%
+Epoch 030/80 | tr_loss=0.4660 | val_loss=0.5146 | P@103=98.48% | P@156=97.99% (hard25=94.45%) | b_rec=81.0%
+Epoch 040/80 | tr_loss=0.4253 | val_loss=0.4606 | P@103=98.51% | P@156=98.07% (hard25=94.82%) | b_rec=77.5%
+Epoch 050/80 | tr_loss=0.3992 | val_loss=0.4398 | P@103=98.54% | P@156=98.16% (hard25=95.06%) | b_rec=76.4%
+Epoch 060/80 | tr_loss=0.3835 | val_loss=0.4335 | P@103=98.53% | P@156=98.14% (hard25=95.04%) | b_rec=75.1%
+Epoch 070/80 | tr_loss=0.3828 | val_loss=0.4273 | P@103=98.51% | P@156=98.15% (hard25=95.06%) | b_rec=74.9%
+Epoch 080/80 | tr_loss=0.3754 | val_loss=0.4243 | P@103=98.48% | P@156=98.10% (hard25=95.01%) | b_rec=73.8%
+
+[PolicyNet] Best epoch=41 saved to results/checkpoints/cts/policy_efficientnet_lite0_seed_123_split_010pct.pt (464.8s)
+            Random baseline: overall=90.25%, bottom25=81.45%
+            S=103: overall=98.65% (+8.40 pp) | bottom25=96.62% (+15.17 pp)
+            S=156: overall=98.20% (+7.95 pp) | bottom25=95.08% (+13.63 pp)
+            S=192: overall=97.30% (+7.05 pp) | bottom25=92.29% (+10.84 pp)
+            S=224: overall=95.72% (+5.47 pp) | bottom25=87.87% (+6.42 pp)
+=== [CTS-56% seed=123 010pct] Stage 2: Training CTS-56% (S=192, M=448) ===
+W1206 14:19:56.544000 205406 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+[rank: 0] Seed set to 123
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/lightning_fabric/plugins/environments/slurm.py:204: The `srun` command is available on your system but is not used. HINT: If your intention is to run Lightning on SLURM, prepend your python command with `srun` like so: srun python scripts/train.py --config /tmp/cts56_work_s123_010pc ...
+Using 16bit Automatic Mixed Precision (AMP)
+GPU available: True (cuda), used: True
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+You are using a CUDA device ('NVIDIA A40') that has Tensor Cores. To properly utilize them, you should set `torch.set_float32_matmul_precision('medium' | 'high')` which will trade-off precision for performance. For more details, read https://pytorch.org/docs/stable/generated/torch.set_float32_matmul_precision.html#torch.set_float32_matmul_precision
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/model_summary/model_summary.py:242: Precision 16-mixed is not supported by the model summary.  Estimated model size in MB will not be accurate. Using 32 bits instead.
+[Prithvi-CTS] Loaded models/pretrained/prithvi/Prithvi_EO_V2_300M.pt (missing=2, unexpected=0)
+[Prithvi-CTS] Loaded PolicyNet checkpoint: results/checkpoints/cts/policy_efficientnet_lite0_seed_123_split_010pct.pt
+[Prithvi-CTS S=192 M=448 unshare=bilinear] Parameters — total: 312,352,740 | trainable: 5,506,050 (1.76%)
+
+============================================================
+  Model:  prithvi_fcn_cts
+  Run:    prithvi_fcn_cts_56_seed_123_split_010pct
+  Split:  data/splits/seed_123/split_010pct.json
+============================================================
+
+[DataModule] Split: data/splits/seed_123/split_010pct.json | 54 scenes | 10% | seed=123
+[training] 54 scene-mask pairs loaded (subset of 54 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+┏━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name      ┃ Type                   ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model     │ PrithviFCNCTSSegmentor │  312 M │ train │     0 │
+│ 1 │ criterion │ CombinedLoss           │      0 │ train │     0 │
+└───┴───────────┴────────────────────────┴────────┴───────┴───────┘
+Trainable params: 5.5 M                                                         
+Non-trainable params: 306 M                                                     
+Total params: 312 M                                                             
+Total estimated model params size (MB): 1,249.411                               
+Modules in train mode: 1505                                                     
+Modules in eval mode: 267                                                       
+Total FLOPs: 0                                                                  
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+W1206 14:20:06.732000 205422 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/loops/fit_loop.py:538: Found 267 module(s) in eval mode at the start of training. This may lead to unexpected behavior during training. If this is intentional, you can ignore this warning.
+Epoch 85/99 ━━━━━━━━━━━━━━━━━ 14/14 0:00:01 • 0:00:00 9.23it/s v_num: 0.000     
+                                                               train/loss_step: 
+                                                               0.025 val/loss:  
+                                                               0.215            
+                                                               val/mean_iou:    
+                                                               0.829            
+                                                               val/burn_iou:    
+                                                               0.688            
+                                                               train/loss_epoch:
+                                                               0.027            
+                                                               train/mean_iou:  
+                                                               0.956            
+                                                               train/burn_iou:  
+                                                               0.921            
+Restoring states from the checkpoint path at /tmp/cts56_work_s123_010pct_314500/student/prithvi_fcn_cts_56_seed_123_split_010pct/epoch=70-val/burn_iou=0.6967.ckpt
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+Loaded model weights from the checkpoint at /tmp/cts56_work_s123_010pct_314500/student/prithvi_fcn_cts_56_seed_123_split_010pct/epoch=70-val/burn_iou=0.6967.ckpt
+
+Done. Checkpoints saved in: /tmp/cts56_work_s123_010pct_314500/student/prithvi_fcn_cts_56_seed_123_split_010pct
+
+Running final validation on best checkpoint: /tmp/cts56_work_s123_010pct_314500/student/prithvi_fcn_cts_56_seed_123_split_010pct/epoch=70-val/burn_iou=0.6967.ckpt
+[DataModule] Split: data/splits/seed_123/split_010pct.json | 54 scenes | 10% | seed=123
+[training] 54 scene-mask pairs loaded (subset of 54 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      Validate metric      ┃       DataLoader 0        ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│        val/bg_iou         │     0.970376193523407     │
+│     val/bg_iou_pooled     │    0.9716015458106995     │
+│       val/burn_dice       │     0.806650698184967     │
+│       val/burn_iou        │    0.6967092156410217     │
+│    val/burn_iou_pooled    │    0.7487105131149292     │
+│    val/burn_precision     │    0.8196157813072205     │
+│      val/burn_recall      │    0.8202813863754272     │
+│         val/loss          │    0.19220709800720215    │
+│       val/mean_iou        │    0.8335428237915039     │
+│    val/mean_iou_pooled    │    0.8601560592651367     │
+│    val/pixel_accuracy     │    0.9738167524337769     │
+└───────────────────────────┴───────────────────────────┘
+Validation ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 66/66 0:00:04 • 0:00:00 15.44it/s 
+
+[Metrics] Successfully exported final metrics to: results/metrics/prithvi_fcn_cts_56_seed_123_split_010pct.json
+
+=== [CTS-56% seed=123 010pct] ALL STEPS COMPLETED ===

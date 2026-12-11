@@ -1,0 +1,103 @@
+=== [No-KD seed=42 001pct] Step A: Training P1-Conservative {12,16} No-KD on node-03.bender ===
+W1202 21:29:45.334000 16728 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+[rank: 0] Seed set to 42
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/lightning_fabric/plugins/environments/slurm.py:204: The `srun` command is available on your system but is not used. HINT: If your intention is to run Lightning on SLURM, prepend your python command with `srun` like so: srun python scripts/train.py --config /tmp/p1_nokd_work_s42_001p ...
+Using 16bit Automatic Mixed Precision (AMP)
+GPU available: True (cuda), used: True
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+You are using a CUDA device ('NVIDIA A40') that has Tensor Cores. To properly utilize them, you should set `torch.set_float32_matmul_precision('medium' | 'high')` which will trade-off precision for performance. For more details, read https://pytorch.org/docs/stable/generated/torch.set_float32_matmul_precision.html#torch.set_float32_matmul_precision
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/model_summary/model_summary.py:242: Precision 16-mixed is not supported by the model summary.  Estimated model size in MB will not be accurate. Using 32 bits instead.
+[Prithvi-SATA-TopoLoRA] Loaded models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+                        Missing keys  : 2
+                        Unexpected keys: 0
+[Prithvi-SATA-TopoLoRA (Attn+FFN-Persistent) keep_B=256 ratio=4:1 start_block=8 attn_tokens=449 ffn_tokens=449] Parameters — total: 310,458,119 | trainable: 6,571,783 (2.12%)
+
+============================================================
+  Model:  prithvi_fcn_sata_exp1b_ee_b12_16
+  Run:    prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct
+  Split:  data/splits/seed_42/split_001pct.json
+============================================================
+
+[DataModule] Split: data/splits/seed_42/split_001pct.json | 5 scenes | 1% | seed=42
+[training] 5 scene-mask pairs loaded (subset of 5 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+┏━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name      ┃ Type                            ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model     │ PrithviFCNSataTopoLoRASegmentor │  310 M │ train │     0 │
+│ 1 │ criterion │ CombinedLoss                    │      0 │ train │     0 │
+└───┴───────────┴─────────────────────────────────┴────────┴───────┴───────┘
+Trainable params: 6.6 M                                                         
+Non-trainable params: 303 M                                                     
+Total params: 310 M                                                             
+Total estimated model params size (MB): 1,241.832                               
+Modules in train mode: 1536                                                     
+Modules in eval mode: 0                                                         
+Total FLOPs: 0                                                                  
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+W1202 21:29:55.821000 16747 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/loops/fit_loop.py:321: The number of training batches (2) is smaller than the logging interval Trainer(log_every_n_steps=10). Set a lower value for log_every_n_steps if you want to see logs for the training epoch.
+Epoch 36/99 ━━━━━━━━━━━━━━━━━ 2/2 0:00:00 • 0:00:00 10.87it/s v_num: 0.000      
+                                                              train/loss_step:  
+                                                              0.183 val/loss:   
+                                                              0.353             
+                                                              val/mean_iou:     
+                                                              0.686             
+                                                              val/burn_iou:     
+                                                              0.434             
+                                                              train/loss_epoch: 
+                                                              0.228             
+                                                              train/mean_iou:   
+                                                              0.891             
+                                                              train/burn_iou:   
+                                                              0.811             
+Restoring states from the checkpoint path at /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct/epoch=21-val/burn_iou=0.4373.ckpt
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+Loaded model weights from the checkpoint at /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct/epoch=21-val/burn_iou=0.4373.ckpt
+
+Done. Checkpoints saved in: /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct
+
+Running final validation on best checkpoint: /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct/epoch=21-val/burn_iou=0.4373.ckpt
+[DataModule] Split: data/splits/seed_42/split_001pct.json | 5 scenes | 1% | seed=42
+[training] 5 scene-mask pairs loaded (subset of 5 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      Validate metric      ┃       DataLoader 0        ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│        val/bg_iou         │     0.933962881565094     │
+│     val/bg_iou_pooled     │    0.9347804188728333     │
+│       val/burn_dice       │    0.5623642802238464     │
+│       val/burn_iou        │    0.4380919635295868     │
+│    val/burn_iou_pooled    │    0.5143067836761475     │
+│    val/burn_precision     │    0.6253176927566528     │
+│      val/burn_recall      │    0.6348439455032349     │
+│         val/loss          │    0.3449634313583374     │
+│       val/mean_iou        │    0.6860275864601135     │
+│    val/mean_iou_pooled    │    0.7245436310768127     │
+│    val/pixel_accuracy     │    0.9389937520027161     │
+└───────────────────────────┴───────────────────────────┘
+Validation ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 66/66 0:00:04 • 0:00:00 13.32it/s 
+
+[Metrics] Successfully exported final metrics to: results/metrics/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct.json
+
+=== [No-KD seed=42 001pct] Step B: Folded Eval & Latency on /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct/epoch=21-val/burn_iou=0.4373.ckpt ===
+W1202 21:34:16.752000 18116 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (Attn+FFN-Persistent) keep_B=256 ratio=4:1 start_block=8 attn_tokens=449 ffn_tokens=449] Parameters — total: 310,458,119 | trainable: 6,571,783 (2.12%)
+[eval_p1_ee] Loaded /tmp/p1_nokd_work_s42_001pct_312338/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_42_split_001pct/epoch=21-val/burn_iou=0.4373.ckpt (missing=0, unexpected=0)
+[training] 5 scene-mask pairs loaded (subset of 5 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+W1202 21:34:28.597000 18147 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+[Ref exit_off] IoU=0.5210, 2*MAC=445.91, BS=4=9.056 ms/img
+[alpha=0.88] IoU=0.5207, Mean=0.7281, 2*MAC=426.28, Enc=423.58, BS=4=9.342 ms/img, k_keep={'12': 976.8, '16': 931.1}
+[alpha=0.92] IoU=0.5198, Mean=0.7275, 2*MAC=428.67, Enc=424.99, BS=4=9.359 ms/img, k_keep={'12': 982.8, '16': 942.8}
+[alpha=0.94] IoU=0.5197, Mean=0.7274, 2*MAC=430.14, Enc=425.87, BS=4=9.386 ms/img, k_keep={'12': 986.6, '16': 950.2}
+[alpha=0.96] IoU=0.5206, Mean=0.7279, 2*MAC=432.07, Enc=426.98, BS=4=9.403 ms/img, k_keep={'12': 991.5, '16': 959.5}
+[alpha=0.98] IoU=0.5190, Mean=0.7269, 2*MAC=435.28, Enc=428.9, BS=4=9.439 ms/img, k_keep={'12': 999.3, '16': 975.4}
+[NoProp alpha=0.98] IoU=0.5140, 2*MAC=435.42, BS=4=9.226 ms/img
+[BS=4 eval (mean)] IoU=0.5198, BS=4=9.448 ms/img, k_keep={'12': 999.4, '16': 973.3}
+[BS=4 eval (max)] IoU=0.5251, BS=4=9.679 ms/img, k_keep={'12': 1022.3, '16': 1022.2}
+[eval_p1_ee] Saved report to results/sata_topolora/p1_ee_b12_16_nokd_seed_42_001pct_eval.json
+=== [No-KD seed=42 001pct] ALL STEPS COMPLETED ===

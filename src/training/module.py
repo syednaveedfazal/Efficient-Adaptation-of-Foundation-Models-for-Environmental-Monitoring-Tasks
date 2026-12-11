@@ -118,6 +118,7 @@ class SegmentationModule(pl.LightningModule):
 
         # Loss — shared across all models
         self.criterion = build_loss(cfg["loss"])
+        self.ignore_index = int(cfg.get("loss", {}).get("ignore_index", -100))
 
         # Optional knowledge distillation from a frozen Prithvi LoRA teacher.
         # Stored inside a 1-tuple so PyTorch doesn't register teacher params/buffers
@@ -198,8 +199,9 @@ class SegmentationModule(pl.LightningModule):
         if getattr(self, "_pool", None) is None:
             self.on_validation_epoch_start()
         preds = logits.argmax(dim=1)
+        valid = masks != self.ignore_index
         for c in range(self._pool.shape[0]):
-            p, t = preds == c, masks == c
+            p, t = (preds == c) & valid, (masks == c) & valid
             self._pool[c, 0] += (p & t).sum()
             self._pool[c, 1] += (p & ~t).sum()
             self._pool[c, 2] += (~p & t).sum()

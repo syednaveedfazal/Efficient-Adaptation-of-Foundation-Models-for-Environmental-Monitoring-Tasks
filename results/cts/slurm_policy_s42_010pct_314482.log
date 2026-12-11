@@ -1,0 +1,24 @@
+=== Stage-1 CTS PolicyNet (seed=42, 10%) on node-03.bender ===
+W1206 12:31:10.103000 187119 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Unexpected keys (bn2.num_batches_tracked, bn2.bias, bn2.running_mean, bn2.running_var, bn2.weight, classifier.bias, classifier.weight, conv_head.weight) found while loading pretrained weights. This may be expected if model is being adapted.
+[PolicyNet] Using split data/splits/seed_42/split_010pct.json (54 scenes, seed=42)
+[training] 54 scene-mask pairs loaded (subset of 54 requested)
+[validation] 264 scene-mask pairs loaded (subset of 264 requested)
+W1206 12:31:17.862000 187150 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Epoch 001/80 | tr_loss=0.9957 | val_loss=0.8564 | P@103=93.12% | P@156=92.28% (hard25=83.88%) | b_rec=59.7%
+Epoch 010/80 | tr_loss=0.6226 | val_loss=0.7296 | P@103=97.59% | P@156=96.64% (hard25=91.48%) | b_rec=85.0%
+Epoch 020/80 | tr_loss=0.5254 | val_loss=0.5793 | P@103=98.30% | P@156=97.58% (hard25=93.38%) | b_rec=85.1%
+Epoch 030/80 | tr_loss=0.4799 | val_loss=0.5352 | P@103=98.40% | P@156=97.84% (hard25=94.14%) | b_rec=83.2%
+Epoch 040/80 | tr_loss=0.4260 | val_loss=0.5069 | P@103=98.46% | P@156=97.95% (hard25=94.45%) | b_rec=82.7%
+Epoch 050/80 | tr_loss=0.4076 | val_loss=0.4552 | P@103=98.40% | P@156=97.98% (hard25=94.61%) | b_rec=79.6%
+Epoch 060/80 | tr_loss=0.3869 | val_loss=0.4522 | P@103=98.41% | P@156=98.03% (hard25=94.85%) | b_rec=79.4%
+Epoch 070/80 | tr_loss=0.3756 | val_loss=0.4428 | P@103=98.35% | P@156=98.00% (hard25=94.82%) | b_rec=78.7%
+Epoch 080/80 | tr_loss=0.3712 | val_loss=0.4442 | P@103=98.40% | P@156=98.01% (hard25=94.84%) | b_rec=78.9%
+
+[PolicyNet] Best epoch=63 saved to results/checkpoints/cts/policy_efficientnet_lite0_seed_42_split_010pct.pt (467.3s)
+            Random baseline: overall=90.25%, bottom25=81.45%
+            S=103: overall=98.45% (+8.20 pp) | bottom25=96.16% (+14.71 pp)
+            S=156: overall=98.08% (+7.83 pp) | bottom25=94.96% (+13.51 pp)
+            S=192: overall=97.38% (+7.13 pp) | bottom25=92.66% (+11.21 pp)
+            S=224: overall=95.96% (+5.71 pp) | bottom25=88.48% (+7.03 pp)

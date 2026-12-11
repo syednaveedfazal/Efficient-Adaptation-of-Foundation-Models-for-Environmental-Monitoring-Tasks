@@ -1,0 +1,43 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{caption}
+
+\begin{document}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of \textbf{Prithvi-EO-2.0 LoRA ($r=8$) Baseline} vs.\ \textbf{P1-Conservative No-KD} (\texttt{distill: false}, early exit at blocks $\{12, 16\}$) on HLS Burn Scars across four label budgets (mean $\pm$ std over seeds 42, 123, 456). Both models are evaluated with folded LoRA weights on an NVIDIA A40.}
+\label{tab:lora_r8_vs_p1_nokd}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Label Budget} & \textbf{Method} & \textbf{Dev Burn Scar IoU ($\pm$ std)} & \textbf{Latency (BS=4)} & \textbf{Forward GFLOPs} \\
+\midrule
+\multirow{2}{*}{1\% (5 scenes)}
+  & Prithvi LoRA ($r=8$) & $0.3586 \pm 0.1160$ & $11.73\text{ ms/img}$ & $730.4$ \\
+  & \textbf{P1-Conservative No-KD} & $\mathbf{0.3671 \pm 0.0744}$ & $\mathbf{9.15\text{ ms/img}}$ & $\mathbf{412.2}$ \\
+\midrule
+\multirow{2}{*}{10\% (54 scenes)}
+  & Prithvi LoRA ($r=8$) & $0.6889 \pm 0.0147$ & $11.73\text{ ms/img}$ & $730.4$ \\
+  & \textbf{P1-Conservative No-KD} & $\mathbf{0.6933 \pm 0.0131}$ & $\mathbf{7.87\text{ ms/img}}$ & $\mathbf{331.5}$ \\
+\midrule
+\multirow{2}{*}{25\% (135 scenes)}
+  & Prithvi LoRA ($r=8$) & $\mathbf{0.7482 \pm 0.0150}$ & $11.73\text{ ms/img}$ & $730.4$ \\
+  & \textbf{P1-Conservative No-KD} & $0.7382 \pm 0.0182$ & $\mathbf{8.00\text{ ms/img}}$ & $\mathbf{328.8}$ \\
+\midrule
+\multirow{2}{*}{100\% (540 scenes)}
+  & Prithvi LoRA ($r=8$) & $\mathbf{0.7972 \pm 0.0013}$ & $11.73\text{ ms/img}$ & $730.4$ \\
+  & \textbf{P1-Conservative No-KD} & $0.7967 \pm 0.0037$ & $\mathbf{7.79\text{ ms/img}}$ & $\mathbf{325.1}$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\footnotesize
+\textit{Notes:} Dev Burn Scar IoU is Lightning validation Burn IoU on \texttt{val\_scenes.json} (264 scenes). Forward GFLOPs are measured as $2\times\text{MACs}$ (folded weights). Latency is mean ms/image at batch size 4 on NVIDIA A40 (FP16-mixed); P1-Conservative No-KD latency and GFLOPs are 3-seed means at each seed's best calibrated CBT $\alpha$.
+\end{table}
+
+\end{document}

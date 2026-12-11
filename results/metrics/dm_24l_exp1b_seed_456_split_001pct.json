@@ -1,0 +1,51 @@
+{
+  "experiment": {
+    "model_name": "prithvi_fcn_sata_attn_ffn_mlerp",
+    "run_name": "dm_24l_exp1b_seed_456_split_001pct",
+    "config": "configs/depth_merge/24l_exp1b.yaml",
+    "split_json": "data/splits/seed_456/split_001pct.json",
+    "label_budget": 0.01,
+    "seed": 456,
+    "trainable_params": 6035715,
+    "total_params": 309922051,
+    "pct_trainable_params": 1.9475,
+    "fwd_gflops": 440.39,
+    "bwd_gflops": 445.99,
+    "total_gflops": 886.38,
+    "val_json": "data/splits/val_dev.json",
+    "best_ckpt": "/home/s07akhan/EAFM/results/checkpoints/depth_merge/dm_24l_exp1b_seed_456_split_001pct/epoch=71-val/burn_iou_pooled=0.4115.ckpt",
+    "test_json": "data/splits/val_test.json"
+  },
+  "metrics": {
+    "loss": 0.40131470561027527,
+    "mean_iou": 0.6375808715820312,
+    "burn_iou": 0.3632497787475586,
+    "bg_iou": 0.9119118452072144,
+    "burn_precision": 0.5528941750526428,
+    "burn_recall": 0.5400702953338623,
+    "burn_dice": 0.4914720058441162,
+    "pixel_accuracy": 0.9187330603599548,
+    "burn_iou_pooled": 0.4133383333683014,
+    "bg_iou_pooled": 0.9137973189353943,
+    "mean_iou_pooled": 0.663567841053009
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 4341.21,
+    "max_memory_reserved_mb": 4560.0,
+    "training_duration_seconds": 355.55
+  },
+  "test_metrics": {
+    "loss": 0.32317355275154114,
+    "mean_iou": 0.7028302550315857,
+    "burn_iou": 0.46493226289749146,
+    "bg_iou": 0.9407281875610352,
+    "burn_precision": 0.6839967966079712,
+    "burn_recall": 0.6286541223526001,
+    "burn_dice": 0.5866037011146545,
+    "pixel_accuracy": 0.9454300403594971,
+    "burn_iou_pooled": 0.5566264390945435,
+    "bg_iou_pooled": 0.9414163827896118,
+    "mean_iou_pooled": 0.7490214109420776
+  }
+}

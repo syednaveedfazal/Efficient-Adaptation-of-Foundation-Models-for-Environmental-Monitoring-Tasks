@@ -1,0 +1,235 @@
+% Standalone publication-quality TikZ architecture diagram for:
+%   P1-Conservative (No KD): Persistent Attn+FFN SATA + MLERP + Delta Unmerge
+%   + Span-Boundary Token Early Exit (Blocks 12 & 16), trained directly from data (No Teacher/KD).
+%
+% Compile with: pdflatex p1_conservative_nokd_arch.tex
+\documentclass[tikz,border=12pt]{standalone}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, calc, backgrounds}
+
+% ── Color Palette (colorblind-friendly muted academic tones) ───────────────
+\definecolor{bgSlate}{HTML}{F8FAFC}
+\definecolor{borderSlate}{HTML}{475569}
+\definecolor{earlyBlue}{HTML}{DBEAFE}
+\definecolor{earlyBorder}{HTML}{1D4ED8}
+\definecolor{sataTeal}{HTML}{CCFBF1}
+\definecolor{sataBorder}{HTML}{0F766E}
+\definecolor{exitAmber}{HTML}{FEF3C7}
+\definecolor{exitBorder}{HTML}{B45309}
+\definecolor{gridIndigo}{HTML}{E0E7FF}
+\definecolor{gridBorder}{HTML}{4338CA}
+\definecolor{lossGreen}{HTML}{DCFCE7}
+\definecolor{lossBorder}{HTML}{15803D}
+\definecolor{freezeBorder}{HTML}{64748B}
+\definecolor{headRose}{HTML}{FFE4E6}
+\definecolor{headBorder}{HTML}{BE123C}
+
+\tikzset{
+  >=Stealth,
+  font=\sffamily\footnotesize,
+  basebox/.style={
+    draw, rounded corners=4pt, thick, align=center,
+    inner sep=5pt, minimum height=1.25cm
+  },
+  inputbox/.style={basebox, fill=bgSlate, draw=borderSlate, text width=2.10cm},
+  earlybox/.style={basebox, fill=earlyBlue, draw=earlyBorder, text width=2.25cm},
+  satabox/.style={basebox, fill=sataTeal, draw=sataBorder, text width=2.55cm},
+  exitbox/.style={basebox, fill=exitAmber, draw=exitBorder, text width=2.40cm},
+  auxbox/.style={basebox, fill=headRose, draw=headBorder, text width=2.55cm, minimum height=0.95cm},
+  gridbox/.style={
+    draw=gridBorder, fill=gridIndigo, rounded corners=4pt, thick, align=center,
+    inner sep=6pt, minimum height=0.85cm
+  },
+  decbox/.style={basebox, fill=earlyBlue, draw=earlyBorder, text width=2.75cm},
+  lossbox/.style={basebox, fill=lossGreen, draw=lossBorder, text width=2.40cm},
+  detailpanel/.style={
+    draw=borderSlate!70, fill=bgSlate, rounded corners=6pt, thick,
+    align=left, inner sep=8pt, minimum height=4.35cm
+  },
+  flowarrow/.style={->, thick, draw=borderSlate},
+  gridarrow/.style={->, very thick, draw=gridBorder},
+  auxarrow/.style={->, thick, draw=headBorder},
+  lossarrow/.style={->, thick, dashed, draw=lossBorder},
+  freezearrow/.style={->, thick, dotted, draw=freezeBorder},
+  lbl/.style={font=\sffamily\scriptsize, text=borderSlate, align=center}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.65cm]
+
+% ── Main Pipeline (Top Row, Left -> Right) ──────────────────────────────────
+\node[inputbox] (input) at (0, 0)
+  {\textbf{Input \& Embed}\\
+   $6{\times}512{\times}512$\\
+   PatchEmbed ($16{\times}16$)\\
+   + PosEmbed + \texttt{[CLS]}\\
+   \textit{1,025 tokens}};
+
+\node[earlybox, right=0.55cm of input] (early)
+  {\textbf{Blocks 0--7}\\
+   \textit{Unmerged ViT-L}\\
+   Attn + MLP + LoRA\\
+   (Fused SDPA)\\
+   \textbf{1,025 tokens}};
+
+\node[satabox, right=0.55cm of early] (span1)
+  {\textbf{Span 1: Blks 8--11}\\
+   \textit{SATA 4:1 + MLERP}\\
+   256 $B$ + 192 $A$ + 1\\
+   \textbf{449 tokens}\\
+   $\rightarrow$ Delta Unmerge};
+
+\node[exitbox, right=0.65cm of span1] (ee12)
+  {\textbf{Exit Gate @ Blk 12}\\
+   Moran's $I$ on \texttt{x\_grid}\\
+   + \texttt{CBT} $[\alpha, 0.998]$\\
+   + \texttt{DToP} Top-5 VIP\\
+   \textbf{$1024 \rightarrow K_{12}$ alive}};
+
+\node[satabox, right=0.65cm of ee12] (span2)
+  {\textbf{Span 2: Blks 12--15}\\
+   \textit{Double Compress}\\
+   SATA 4:1 on $K_{12}$\\
+   \textbf{$\sim$108 tokens}\\
+   $\rightarrow$ Delta Unmerge};
+
+\node[exitbox, right=0.65cm of span2] (ee16)
+  {\textbf{Exit Gate @ Blk 16}\\
+   Moran's $I$ on \texttt{x\_grid}\\
+   + \texttt{CBT} $[\alpha, 0.998]$\\
+   + \texttt{DToP} Top-5 VIP\\
+   \textbf{$K_{12} \rightarrow K_{16}$ alive}};
+
+\node[satabox, right=0.65cm of ee16] (span34)
+  {\textbf{Spans 3--4: Blks 16--23}\\
+   Refresh @ Blk 20\\
+   SATA 4:1 on $K_{16}$\\
+   \textbf{$\sim$93 tokens}\\
+   $\rightarrow$ Delta Unmerge};
+
+\node[decbox, right=0.65cm of span34] (decoder)
+  {\textbf{Adapter \& Decoder}\\
+   \texttt{enc.norm(x\_grid)}\\
+   \texttt{SpatialConvAdapter}\\
+   \texttt{PrithviFCNDecoder}\\
+   ($16{\times}$ Bilinear Up)};
+
+\node[lossbox, right=0.55cm of decoder] (mainloss)
+  {\textbf{Output \& Main Loss}\\
+   Logits $(B, 2, 512^2)$\\[2pt]
+   $\mathcal{L}_{\text{CE+Dice}}(p_{\text{main}}, y)$\\
+   \textit{(No Teacher KL/MSE)}};
+
+% ── Persistent Full-Resolution Canvas (x_grid) Positioned Cleanly Above ─────
+\coordinate (spanmid) at ($(span1.north)!0.5!(span34.north)$);
+\node[gridbox, minimum width=23.2cm, above=1.05cm of spanmid] (xgrid)
+  {\textbf{Persistent Full-Resolution Reconstruction Canvas \texttt{x\_grid}} $(B, 1025, 1024)$ \quad---\quad
+   Out-of-place \texttt{torch.scatter} updates active tokens; halted tokens freeze at Block-12 / Block-16 depth ($\text{DoViT }\mathcal{R}$)};
+
+% ── Title Banner Above x_grid (Guaranteed Non-Overlapping) ──────────────────
+\node[font=\sffamily\scriptsize, text=borderSlate, anchor=south west] (subtitle)
+  at ([yshift=0.32cm]input.west |- xgrid.north)
+  {Prithvi-EO-2.0-300M (24L ViT-L, $D{=}1024$) $\cdot$ Persistent 4:1 Attn+FFN SATA + MLERP + Delta Unmerge $\cdot$ Span Early Exit at Blocks $\{12, 16\}$ (Direct CE+Dice + Aux Loss, No Teacher)};
+\node[font=\sffamily\normalsize\bfseries, text=black, anchor=south west, above=0.06cm of subtitle.north west] (title)
+  {P1-Conservative (\texttt{prithvi\_fcn\_sata\_exp1b\_ee\_b12\_16}, \textbf{No-KD Direct Supervision})};
+
+% ── Auxiliary Heads & Direct Aux Loss Below Exit Gates ──────────────────────
+\node[auxbox, below=0.80cm of ee12] (aux12)
+  {\textbf{SpatialAuxHead \#1}\\
+   \texttt{LN $\to$ 1$\times$1 $\to$ DW3$\times$3 $\to$ 1$\times$1}\\
+   ($\sim$267k params, $32{\times}32$)};
+
+\node[auxbox, below=0.80cm of ee16] (aux16)
+  {\textbf{SpatialAuxHead \#2}\\
+   \texttt{LN $\to$ 1$\times$1 $\to$ DW3$\times$3 $\to$ 1$\times$1}\\
+   ($\sim$267k params, $32{\times}32$)};
+
+\node[lossbox, below=0.70cm of $(aux12.south)!0.5!(aux16.south)$, text width=5.6cm, minimum height=1.05cm] (auxloss)
+  {\textbf{Auxiliary Exit Loss}\\
+   {\scriptsize(Direct Labels, No KD)}\\[2pt]
+   $\mathcal{L}_{\text{aux}} = \frac{\alpha_{ah}}{2}\!\sum_{m\in\{12,16\}}\!\mathcal{L}_{\text{CE+Dice}}\big(\mathcal{U}(p_{\text{aux}}^m),\, y\big)$ \quad ($\alpha_{ah}{=}0.5$)};
+
+% ── Main Spine Arrows ───────────────────────────────────────────────────────
+\draw[flowarrow] (input) -- node[above, lbl]{1025} (early);
+\draw[flowarrow] (early) -- node[above, lbl]{1025} (span1);
+\draw[flowarrow] (span1) -- node[above, lbl]{1025} (ee12);
+\draw[flowarrow] (ee12)  -- node[above, lbl]{$K_{12}$} (span2);
+\draw[flowarrow] (span2) -- node[above, lbl]{$K_{12}$} (ee16);
+\draw[flowarrow] (ee16)  -- node[above, lbl]{$K_{16}$} (span34);
+\draw[flowarrow] (span34) -- node[above, lbl]{1025} (decoder);
+\draw[flowarrow] (decoder) -- (mainloss);
+
+% ── x_grid Canvas Read / Scatter Connections ────────────────────────────────
+\draw[gridarrow] (early.north)  -- (early.north |- xgrid.south)
+  node[midway, right, lbl]{init};
+\draw[gridarrow] (span1.north)  -- (span1.north |- xgrid.south)
+  node[midway, right, lbl]{delta};
+\draw[gridarrow] (ee12.north |- xgrid.south) -- (ee12.north)
+  node[midway, right, lbl]{read};
+\draw[gridarrow] (span2.north)  -- (span2.north |- xgrid.south)
+  node[midway, right, lbl]{\texttt{scatter}};
+\draw[gridarrow] (ee16.north |- xgrid.south) -- (ee16.north)
+  node[midway, right, lbl]{read};
+\draw[gridarrow] (span34.north) -- (span34.north |- xgrid.south)
+  node[midway, right, lbl]{\texttt{scatter}};
+\draw[gridarrow] (decoder.north |- xgrid.south) -- (decoder.north)
+  node[midway, right, lbl]{mixed $\mathcal{R}$};
+
+% Halted token freeze arrows into x_grid
+\draw[freezearrow] ([xshift=-0.55cm]ee12.north) -- ([xshift=-0.55cm]ee12.north |- xgrid.south)
+  node[midway, left, lbl, text=freezeBorder]{halt};
+\draw[freezearrow] ([xshift=-0.55cm]ee16.north) -- ([xshift=-0.55cm]ee16.north |- xgrid.south)
+  node[midway, left, lbl, text=freezeBorder]{halt};
+
+% ── Aux Head & Direct No-KD Loss Arrows ─────────────────────────────────────
+\draw[auxarrow] ([xshift=0.45cm]ee12.south) -- ([xshift=0.45cm]aux12.north)
+  node[midway, right, lbl]{feat};
+\draw[auxarrow] ([xshift=-0.45cm]aux12.north) -- ([xshift=-0.45cm]ee12.south)
+  node[midway, left, lbl]{$P_{12}$};
+
+\draw[auxarrow] ([xshift=0.45cm]ee16.south) -- ([xshift=0.45cm]aux16.north)
+  node[midway, right, lbl]{feat};
+\draw[auxarrow] ([xshift=-0.45cm]aux16.north) -- ([xshift=-0.45cm]ee16.south)
+  node[midway, left, lbl]{$P_{16}$};
+
+\draw[lossarrow] (aux12.south) |- (auxloss.west);
+\draw[lossarrow] (aux16.south) |- ([yshift=0.14cm]auxloss.east);
+\draw[lossarrow] (mainloss.south) |- ([yshift=-0.14cm]auxloss.east)
+  node[pos=0.72, below, lbl, text=lossBorder]{$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{main}} + \mathcal{L}_{\text{aux}}$ (no KD)};
+
+% ── Bottom Row: Detailed Mechanism Insets Centered Under Pipeline ────────────
+\coordinate (pipeMidX) at ($(input.west)!0.5!(mainloss.east)$);
+\node[detailpanel, text width=8.9cm, anchor=north] (panelB) at ([yshift=-0.70cm]pipeMidX |- auxloss.south) {\raggedright
+  {\small\textbf{\textcolor{exitBorder}{Module B: Span-Boundary Exit Gate (@ Blocks 12 \& 16)}}}\\[3pt]
+  \textbf{1. Asymmetric \texttt{CBT} Gate:} Background exits if $p_{\text{bg}} > \alpha$ ($\alpha{=}0.94$ train / $0.98$ eval); minority burn scars require $p_{\text{burn}} > \beta$ ($\beta{=}0.998$), calibrated on train split only.\\[2pt]
+  \textbf{2. \texttt{DToP} Top-5 VIP Guard:} Protects top-5 highest-confidence alive tokens per present class from exiting to prevent background context starvation.\\[2pt]
+  \textbf{3. Class-Safe Batch Compaction ($\text{BS} > 1$):} Enforces uniform $K_{\text{keep}}$ via \texttt{topk} priority bands: Burn ($+10.0$) $>$ VIP ($+5.0$) $>$ Boundary ($2.1\text{--}6.5$) $>$ Exited ($\le 0$).\\[2pt]
+  \textbf{4. Double Compression:} Reducing $1024 \to K_{12} \to K_{16}$ compounds with $4{:}1$ SATA merging, cutting late-block attention \& MLP FLOPs by $>75\%$.
+};
+
+\node[detailpanel, text width=8.9cm, anchor=north east, left=0.55cm of panelB.north west] (panelA) {\raggedright
+  {\small\textbf{\textcolor{sataBorder}{Module A: Persistent SATA 4:1 + MLERP + Delta Span}}}\\[3pt]
+  \textbf{1. Boundary Scoring:} 8-neighbor cosine Moran's $I$ on full $32{\times}32$ \texttt{x\_grid} keeps boundary Set $B$ ($k_B = \max(64, 0.25\,K_{\text{keep}})$) unmerged and compresses smooth Set $A$ ($4{:}1$) via cosine matching in \texttt{norm1} space.\\[2pt]
+  \textbf{2. MLERP Merging:} Directional mean $\bar{x}_c$ rescaled to cluster max norm:
+  $\tilde{x}_c = \frac{\bar{x}_c}{\|\bar{x}_c\|_2}\max_{k\in c}\|x_k\|_2$ for $|c|>1$ (\texttt{CLS} \& Set $B$ exact).\\[2pt]
+  \textbf{3. Persistent Attn+FFN:} 4 ViT blocks run Attention \& MLP natively on compressed tokens ($449 \to {\sim}108 \to {\sim}93$) with unfrozen LoRA $r{=}8$ (\texttt{qkv, proj, fc1, fc2}).\\[2pt]
+  \textbf{4. Delta Unmerge:} $x_{\text{out}} = x_{\text{in}} + \text{gather}(x_{\text{red}} - x_{\text{red,in}})$ preserves fine patch residuals before \texttt{torch.scatter} back to \texttt{x\_grid}.
+};
+
+\node[detailpanel, text width=8.9cm, anchor=north west, right=0.55cm of panelB.north east] (panelC) {\raggedright
+  {\small\textbf{\textcolor{lossBorder}{No-KD Training Regime \& Folded Inference Setup}}}\\[3pt]
+  \textbf{1. Direct Supervision (No Teacher):} Trained end-to-end with \texttt{distill=false} ($\mathcal{L}_{\text{KL}}{=}0$, $\mathcal{L}_{\text{feat\_mse}}{=}0$) using only ground-truth labels:
+  $\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE+Dice}}(p_{\text{main}}, y) + 0.5\,\mathcal{L}_{\text{aux}}$.\\[2pt]
+  \textbf{2. Warmup Schedule:} Epochs $0\text{--}4$ run \texttt{exit\_enabled=False} so \texttt{SpatialAuxHead} weights stabilize; Epoch $5{+}$ enables dynamic exits (\texttt{train\_min\_keep=256}) so the decoder adapts to mixed-depth \texttt{x\_grid}.\\[2pt]
+  \textbf{3. Train Overhead Savings:} Eliminates the frozen 309M 24L teacher pass ($\sim$4.4--4.6 GB train VRAM est.\ vs.\ 6.23 GB with KD; single-stage training).\\[2pt]
+  \textbf{4. Deployment Fold:} \texttt{fold\_lora\_for\_inference()} fuses all LoRA weights into \texttt{nn.Linear}; \texttt{NoProp} keeps FlashAttention SDPA active (\texttt{min\_keep=128}).
+};
+
+\end{tikzpicture}
+\end{document}

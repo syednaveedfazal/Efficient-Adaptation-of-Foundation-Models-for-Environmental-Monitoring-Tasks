@@ -117,3 +117,24 @@ still have been improving.
 **Reading:** no detectable difference at 5% either, but the evidence is weaker than at 10%. The paired differences spread from
 +2.2 to −4.2 pp, and the mean leans 0.8 pp toward the 24L model. Seed 456 is the outlier (−4.2 pp); the student's best epoch there was 38.
 With 3 seeds, a real deficit of about 1 pp at 5% cannot be ruled out.
+
+---
+
+# Summary table (10% labels, 3-seed mean on the test half, NVIDIA A40, FP16 AMP, folded weights)
+
+Latency and throughput come from `results/kd_ladder/latency_a40.json` (`scripts/kd_ladder/benchmark_12l_vs_24l.py`, median
+of 3 × 200 iterations). Every 12-block student has the same folded architecture, so they share one speed figure. Fwd GFLOPs
+are uniform 2×MAC values from `FlopCounterMode`.
+
+| Rank | Experiment | Burn IoU ↑ | Mean IoU ↑ | Pixel Acc ↑ | Fwd GFLOPs ↓ | BS=4 latency ↓ | BS=4 throughput ↑ | BS=1 latency ↓ | Peak train VRAM ↓ | Trainable params |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 12L first-12 blocks, no KD | **0.7966** ± 0.014 | **0.8867** | **97.88%** | **369.23** (−49.4%) | **6.11 ms** (−49.0%) | **163.8 img/s** | 6.60 ms | **3,419 MB** | 8.70M (5.4%) |
+| 2 | 24L LoRA r=8 (reference) | 0.7918 ± 0.017 | 0.8840 | 97.82% | 730.41 (ref) | 11.98 ms (ref) | 83.5 img/s | 12.82 ms | 6,029 MB | 5.51M (1.8%) |
+| 3 | 12L first-12 blocks + KD (KL + feat) | 0.7879 ± 0.018 | 0.8815 | 97.73% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 4,911 MB | 8.70M (5.4%) |
+| 4 | S2: 12L strided + KD (KL + feat) | 0.7610 ± 0.018 | 0.8664 | 97.42% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 4,911 MB | 8.70M (5.4%) |
+| 5 | S0: 12L strided, no KD | 0.7601 ± 0.018 | 0.8661 | 97.44% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 3,419 MB | 8.70M (5.4%) |
+| 6 | S2m: S2 + multi-stage feat | 0.7558 ± 0.014 | 0.8632 | 97.31% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 4,942 MB | 8.70M (5.4%) |
+| 7 | S1: 12L strided + KL only | 0.7411 ± 0.025 | 0.8547 | 97.09% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 4,911 MB | 8.70M (5.4%) |
+| 8 | S3-odd: 12L odd blocks + KD | 0.7194 ± 0.009 | 0.8435 | 97.01% | 369.23 | 6.11 ms | 163.8 img/s | 6.60 ms | 4,911 MB | 8.70M (5.4%) |
+
+5% labels: 24L 0.7357 ± 0.022 burn IoU (0.8521 mIoU, 97.10%); 12L first-12 no KD 0.7278 ± 0.028 (0.8472 mIoU, 96.93%).

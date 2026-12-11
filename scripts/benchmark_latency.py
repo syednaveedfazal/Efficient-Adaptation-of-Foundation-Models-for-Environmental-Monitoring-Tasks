@@ -27,6 +27,7 @@ import src.models.sata_topolora as sata_mod
 from src.models.distill_models import PrithviDistilledSegmentor, ResNet18FCNSegmentor
 from src.models.prithvi_fcn import PrithviFCNSegmentor
 from src.models.sata_topolora import PrithviFCNSataTopoLoRASegmentor
+from src.models.cts_prithvi import PrithviFCNCTSSegmentor
 from src.models.unet import UNet
 from src.utils.flops import count_encoder_flops, get_model_training_gflops
 
@@ -244,6 +245,51 @@ def build_benchmark_models():
                 tau_size=0.0,
                 proportional_attn=False,
                 unmerge_mode="delta",
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
+        (
+            "prithvi_fcn_cts_30_folded",
+            "Prithvi CTS-30% S=103 (Folded)",
+            "lora",
+            PrithviFCNCTSSegmentor(
+                weights_path="",
+                num_shared_superpatches=103,
+                num_classes=2,
+                adaptation="lora",
+                lora_rank=8,
+                lora_alpha=8,
+                unshare_mode="bilinear",
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
+        (
+            "prithvi_fcn_cts_46_folded",
+            "Prithvi CTS-46% S=156 (Folded)",
+            "lora",
+            PrithviFCNCTSSegmentor(
+                weights_path="",
+                num_shared_superpatches=156,
+                num_classes=2,
+                adaptation="lora",
+                lora_rank=8,
+                lora_alpha=8,
+                unshare_mode="bilinear",
+                randomized=True,
+            ).fold_lora_for_inference(),
+        ),
+        (
+            "prithvi_fcn_cts_56_folded",
+            "Prithvi CTS-56% S=192 (Folded)",
+            "lora",
+            PrithviFCNCTSSegmentor(
+                weights_path="",
+                num_shared_superpatches=192,
+                num_classes=2,
+                adaptation="lora",
+                lora_rank=8,
+                lora_alpha=8,
+                unshare_mode="bilinear",
                 randomized=True,
             ).fold_lora_for_inference(),
         ),
@@ -521,6 +567,7 @@ def main():
         "batch_sizes": args.batch_sizes,
         "models": {},
         "vit_stage_breakdown": {},
+        "cts_stage_breakdown": {},
     }
 
     for key, label, adapt, model in build_benchmark_models():
@@ -574,6 +621,21 @@ def main():
                 )
                 for bs in args.batch_sizes
             }
+
+        if key.startswith("prithvi_fcn_cts_") and device.type == "cuda":
+            cts_bd = {}
+            for bs in args.batch_sizes:
+                x_bd = torch.randn(bs, 6, 512, 512, device=device, dtype=torch.float32)
+                with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16):
+                    for _ in range(10):
+                        _, _ = model.forward_with_stage_timings(x_bd)
+                    acc = {}
+                    for _ in range(50):
+                        _, st = model.forward_with_stage_timings(x_bd)
+                        for sk, sv in st.items():
+                            acc.setdefault(sk, []).append(sv / bs)
+                cts_bd[f"bs_{bs}"] = {sk: round(statistics.mean(sv), 3) for sk, sv in acc.items()}
+            report["cts_stage_breakdown"][key] = cts_bd
 
         model.to("cpu")
         del model
