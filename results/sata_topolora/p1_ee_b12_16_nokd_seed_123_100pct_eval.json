@@ -1,0 +1,642 @@
+{
+  "config": "/tmp/p1_nokd_work_s123_100pct_312344/p1_nokd_cfg.yaml",
+  "ckpt": "/tmp/p1_nokd_work_s123_100pct_312344/student/prithvi_fcn_sata_exp1b_ee_b12_16_nokd_seed_123_split_100pct/epoch=79-val/burn_iou=0.7942.ckpt",
+  "exit_blocks": [
+    12,
+    16
+  ],
+  "device": "NVIDIA A40",
+  "cbt_calibration": {
+    "alpha_0.88": {
+      "global": [
+        0.88,
+        0.998
+      ],
+      "per_head": [
+        [
+          0.88,
+          0.998
+        ],
+        [
+          0.88,
+          0.998
+        ]
+      ]
+    },
+    "alpha_0.92": {
+      "global": [
+        0.92,
+        0.998
+      ],
+      "per_head": [
+        [
+          0.92,
+          0.998
+        ],
+        [
+          0.92,
+          0.998
+        ]
+      ]
+    },
+    "alpha_0.94": {
+      "global": [
+        0.94,
+        0.998
+      ],
+      "per_head": [
+        [
+          0.94,
+          0.998
+        ],
+        [
+          0.94,
+          0.998
+        ]
+      ]
+    },
+    "alpha_0.96": {
+      "global": [
+        0.96,
+        0.998
+      ],
+      "per_head": [
+        [
+          0.96,
+          0.998
+        ],
+        [
+          0.96,
+          0.998
+        ]
+      ]
+    },
+    "alpha_0.98": {
+      "global": [
+        0.98,
+        0.998
+      ],
+      "per_head": [
+        [
+          0.98,
+          0.998
+        ],
+        [
+          0.98,
+          0.998
+        ]
+      ]
+    }
+  },
+  "runs": [
+    {
+      "tag": "exit_off_prop",
+      "metrics": {
+        "burn_iou": 0.8403,
+        "bg_iou": 0.982,
+        "mean_iou": 0.9112,
+        "burn_dice": 0.9132,
+        "burn_precision": 0.8863,
+        "burn_recall": 0.9418,
+        "pixel_acc": 0.9836,
+        "analytical_avg_enc_gflops": 434.79,
+        "avg_k_keep_per_exit": {}
+      },
+      "real_fwd_gflops_2mac": 445.91,
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 9.048,
+        "median_ms_per_image": 9.036,
+        "p95_ms_per_image": 9.218,
+        "throughput_imgs_per_s": 110.53,
+        "peak_vram_mb": 3528.2
+      }
+    },
+    {
+      "tag": "alpha_0.88_topk5_prop_bs1eval",
+      "alpha": 0.88,
+      "beta": 0.998,
+      "thresholds": [
+        0.88,
+        0.998
+      ],
+      "top_k_context": 5,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8419,
+        "bg_iou": 0.9829,
+        "mean_iou": 0.9124,
+        "burn_dice": 0.9142,
+        "burn_precision": 0.9173,
+        "burn_recall": 0.911,
+        "pixel_acc": 0.9843,
+        "analytical_avg_enc_gflops": 314.32,
+        "avg_k_keep_per_exit": {
+          "12": 131.9,
+          "16": 129.4
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.724,
+            "burn_recall": 0.8971,
+            "burn_precision": 0.7896,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7738,
+            "burn_recall": 0.8959,
+            "burn_precision": 0.8502,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8069,
+            "burn_recall": 0.888,
+            "burn_precision": 0.8983,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.8847,
+            "burn_recall": 0.9257,
+            "burn_precision": 0.9523,
+            "avg_final_k_keep": 139.2,
+            "final_exit_pct": 86.4
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.71,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 18.498,
+        "median_ms_per_image": 18.196,
+        "p95_ms_per_image": 20.926,
+        "throughput_imgs_per_s": 54.06,
+        "peak_vram_mb": 3397.2
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 8.111,
+        "median_ms_per_image": 8.103,
+        "p95_ms_per_image": 8.217,
+        "throughput_imgs_per_s": 123.29,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.92_topk5_prop_bs1eval",
+      "alpha": 0.92,
+      "beta": 0.998,
+      "thresholds": [
+        0.92,
+        0.998
+      ],
+      "top_k_context": 5,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8426,
+        "bg_iou": 0.9829,
+        "mean_iou": 0.9128,
+        "burn_dice": 0.9146,
+        "burn_precision": 0.9174,
+        "burn_recall": 0.9118,
+        "pixel_acc": 0.9844,
+        "analytical_avg_enc_gflops": 314.33,
+        "avg_k_keep_per_exit": {
+          "12": 132.2,
+          "16": 129.5
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.7257,
+            "burn_recall": 0.8974,
+            "burn_precision": 0.7913,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7732,
+            "burn_recall": 0.8958,
+            "burn_precision": 0.8496,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8073,
+            "burn_recall": 0.8878,
+            "burn_precision": 0.899,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.8859,
+            "burn_recall": 0.9272,
+            "burn_precision": 0.9522,
+            "avg_final_k_keep": 139.7,
+            "final_exit_pct": 86.4
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.75,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 15.169,
+        "median_ms_per_image": 15.157,
+        "p95_ms_per_image": 15.427,
+        "throughput_imgs_per_s": 65.92,
+        "peak_vram_mb": 3397.3
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.679,
+        "median_ms_per_image": 7.668,
+        "p95_ms_per_image": 7.793,
+        "throughput_imgs_per_s": 130.22,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.94_topk5_prop_bs1eval",
+      "alpha": 0.94,
+      "beta": 0.998,
+      "thresholds": [
+        0.94,
+        0.998
+      ],
+      "top_k_context": 5,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8428,
+        "bg_iou": 0.983,
+        "mean_iou": 0.9129,
+        "burn_dice": 0.9147,
+        "burn_precision": 0.9175,
+        "burn_recall": 0.9119,
+        "pixel_acc": 0.9844,
+        "analytical_avg_enc_gflops": 314.34,
+        "avg_k_keep_per_exit": {
+          "12": 132.4,
+          "16": 129.5
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.7242,
+            "burn_recall": 0.8971,
+            "burn_precision": 0.7898,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7743,
+            "burn_recall": 0.8962,
+            "burn_precision": 0.8506,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8072,
+            "burn_recall": 0.8876,
+            "burn_precision": 0.8991,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.886,
+            "burn_recall": 0.9273,
+            "burn_precision": 0.9522,
+            "avg_final_k_keep": 140.0,
+            "final_exit_pct": 86.3
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.77,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 15.16,
+        "median_ms_per_image": 15.133,
+        "p95_ms_per_image": 15.429,
+        "throughput_imgs_per_s": 65.96,
+        "peak_vram_mb": 3397.8
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.67,
+        "median_ms_per_image": 7.672,
+        "p95_ms_per_image": 7.751,
+        "throughput_imgs_per_s": 130.37,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.96_topk5_prop_bs1eval",
+      "alpha": 0.96,
+      "beta": 0.998,
+      "thresholds": [
+        0.96,
+        0.998
+      ],
+      "top_k_context": 5,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8432,
+        "bg_iou": 0.983,
+        "mean_iou": 0.9131,
+        "burn_dice": 0.9149,
+        "burn_precision": 0.9175,
+        "burn_recall": 0.9124,
+        "pixel_acc": 0.9844,
+        "analytical_avg_enc_gflops": 314.36,
+        "avg_k_keep_per_exit": {
+          "12": 132.7,
+          "16": 129.6
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.7243,
+            "burn_recall": 0.8967,
+            "burn_precision": 0.7902,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7738,
+            "burn_recall": 0.896,
+            "burn_precision": 0.8501,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8078,
+            "burn_recall": 0.8882,
+            "burn_precision": 0.8993,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.8867,
+            "burn_recall": 0.928,
+            "burn_precision": 0.9522,
+            "avg_final_k_keep": 140.9,
+            "final_exit_pct": 86.2
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.81,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 15.197,
+        "median_ms_per_image": 15.157,
+        "p95_ms_per_image": 15.483,
+        "throughput_imgs_per_s": 65.8,
+        "peak_vram_mb": 3397.9
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.663,
+        "median_ms_per_image": 7.655,
+        "p95_ms_per_image": 7.74,
+        "throughput_imgs_per_s": 130.5,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.98_topk5_prop_bs1eval",
+      "alpha": 0.98,
+      "beta": 0.998,
+      "thresholds": [
+        0.98,
+        0.998
+      ],
+      "top_k_context": 5,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8433,
+        "bg_iou": 0.983,
+        "mean_iou": 0.9132,
+        "burn_dice": 0.915,
+        "burn_precision": 0.917,
+        "burn_recall": 0.913,
+        "pixel_acc": 0.9844,
+        "analytical_avg_enc_gflops": 314.39,
+        "avg_k_keep_per_exit": {
+          "12": 133.3,
+          "16": 129.7
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.7244,
+            "burn_recall": 0.897,
+            "burn_precision": 0.7901,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7738,
+            "burn_recall": 0.896,
+            "burn_precision": 0.8501,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8073,
+            "burn_recall": 0.8888,
+            "burn_precision": 0.898,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.8871,
+            "burn_recall": 0.9288,
+            "burn_precision": 0.9518,
+            "avg_final_k_keep": 141.9,
+            "final_exit_pct": 86.1
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.88,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 15.184,
+        "median_ms_per_image": 15.143,
+        "p95_ms_per_image": 15.457,
+        "throughput_imgs_per_s": 65.86,
+        "peak_vram_mb": 3398.1
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.674,
+        "median_ms_per_image": 7.656,
+        "p95_ms_per_image": 7.757,
+        "throughput_imgs_per_s": 130.31,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.98_topk0_prop_bs1eval",
+      "alpha": 0.98,
+      "top_k_context": 0,
+      "proportional_attn": true,
+      "metrics": {
+        "burn_iou": 0.8431,
+        "bg_iou": 0.983,
+        "mean_iou": 0.913,
+        "burn_dice": 0.9148,
+        "burn_precision": 0.9163,
+        "burn_recall": 0.9134,
+        "pixel_acc": 0.9844,
+        "analytical_avg_enc_gflops": 314.37,
+        "avg_k_keep_per_exit": {
+          "12": 132.8,
+          "16": 129.7
+        }
+      },
+      "real_fwd_gflops_2mac": 324.84
+    },
+    {
+      "tag": "alpha_0.98_topk5_noprop_bs1eval",
+      "alpha": 0.98,
+      "top_k_context": 5,
+      "proportional_attn": false,
+      "metrics": {
+        "burn_iou": 0.8433,
+        "bg_iou": 0.9831,
+        "mean_iou": 0.9132,
+        "burn_dice": 0.915,
+        "burn_precision": 0.9214,
+        "burn_recall": 0.9086,
+        "pixel_acc": 0.9845,
+        "analytical_avg_enc_gflops": 314.46,
+        "avg_k_keep_per_exit": {
+          "12": 133.9,
+          "16": 130.2
+        },
+        "stratified": {
+          "lt_2pct": {
+            "scenes": 50,
+            "burn_iou": 0.7265,
+            "burn_recall": 0.8912,
+            "burn_precision": 0.7972,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "2_to_5pct": {
+            "scenes": 109,
+            "burn_iou": 0.7773,
+            "burn_recall": 0.8907,
+            "burn_precision": 0.8593,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "5_to_15pct": {
+            "scenes": 72,
+            "burn_iou": 0.8048,
+            "burn_recall": 0.8805,
+            "burn_precision": 0.9035,
+            "avg_final_k_keep": 128.0,
+            "final_exit_pct": 87.5
+          },
+          "gt_15pct": {
+            "scenes": 33,
+            "burn_iou": 0.8867,
+            "burn_recall": 0.9264,
+            "burn_precision": 0.9539,
+            "avg_final_k_keep": 146.0,
+            "final_exit_pct": 85.7
+          }
+        }
+      },
+      "real_fwd_gflops_2mac": 324.91,
+      "latency_bs1": {
+        "batch_size": 1,
+        "mean_ms_per_image": 16.885,
+        "median_ms_per_image": 16.856,
+        "p95_ms_per_image": 17.319,
+        "throughput_imgs_per_s": 59.23,
+        "peak_vram_mb": 3398.1
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.896,
+        "median_ms_per_image": 7.878,
+        "p95_ms_per_image": 8.02,
+        "throughput_imgs_per_s": 126.65,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.98_topk5_prop_bs4eval_mean",
+      "alpha": 0.98,
+      "batch_compaction_mode": "mean",
+      "metrics": {
+        "burn_iou": 0.8385,
+        "bg_iou": 0.9825,
+        "mean_iou": 0.9105,
+        "burn_dice": 0.9121,
+        "burn_precision": 0.9178,
+        "burn_recall": 0.9065,
+        "pixel_acc": 0.984,
+        "analytical_avg_enc_gflops": 314.14,
+        "avg_k_keep_per_exit": {
+          "12": 130.4,
+          "16": 128.0
+        }
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.682,
+        "median_ms_per_image": 7.675,
+        "p95_ms_per_image": 7.777,
+        "throughput_imgs_per_s": 130.17,
+        "peak_vram_mb": 3517.0
+      }
+    },
+    {
+      "tag": "alpha_0.98_topk5_prop_bs4eval_max",
+      "alpha": 0.98,
+      "batch_compaction_mode": "max",
+      "metrics": {
+        "burn_iou": 0.8361,
+        "bg_iou": 0.9824,
+        "mean_iou": 0.9093,
+        "burn_dice": 0.9108,
+        "burn_precision": 0.9252,
+        "burn_recall": 0.8967,
+        "pixel_acc": 0.9839,
+        "analytical_avg_enc_gflops": 315.69,
+        "avg_k_keep_per_exit": {
+          "12": 147.7,
+          "16": 139.3
+        }
+      },
+      "latency_bs4": {
+        "batch_size": 4,
+        "mean_ms_per_image": 7.702,
+        "median_ms_per_image": 7.681,
+        "p95_ms_per_image": 7.789,
+        "throughput_imgs_per_s": 129.84,
+        "peak_vram_mb": 3569.9
+      }
+    }
+  ]
+}

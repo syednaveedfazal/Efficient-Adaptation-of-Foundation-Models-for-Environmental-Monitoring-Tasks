@@ -27,8 +27,9 @@ class PrithviFCNDecoder(nn.Module):
     Standard Fully Convolutional Network (FCN) head for segmentation.
     Projects final bottleneck features and directly upsamples to full resolution.
     """
-    def __init__(self, in_channels: int = 1024, num_classes: int = 2):
+    def __init__(self, in_channels: int = 1024, num_classes: int = 2, output_size: int = 512):
         super().__init__()
+        self.output_size = int(output_size)
         
         self.head = nn.Sequential(
             nn.Conv2d(in_channels, 256, kernel_size=3, padding=1, bias=False),
@@ -39,10 +40,12 @@ class PrithviFCNDecoder(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Input: (B, 1024, 32, 32)
-        logits = self.head(x)  # (B, num_classes, 32, 32)
-        # Direct bilinear upsampling by factor of 16 to (B, num_classes, 512, 512)
-        return nn.functional.interpolate(logits, size=(512, 512), mode="bilinear", align_corners=True)
+        # Input: (B, 1024, H/16, W/16)
+        logits = self.head(x)  # (B, num_classes, H/16, W/16)
+        # Direct bilinear upsampling by factor of 16 to (B, num_classes, output_size, output_size)
+        return nn.functional.interpolate(
+            logits, size=(self.output_size, self.output_size), mode="bilinear", align_corners=True
+        )
 
 
 class PrithviFCNSegmentor(nn.Module):
@@ -66,6 +69,7 @@ class PrithviFCNSegmentor(nn.Module):
         lora_rank:      int    = 8,
         lora_alpha:     int    = 8,
         vpt_num_tokens: int    = 10,
+        img_size:       int    = 512,
     ):
         super().__init__()
 
@@ -79,9 +83,9 @@ class PrithviFCNSegmentor(nn.Module):
         prithvi_mod = _load_prithvi_mae_module()
         PrithviMAE  = prithvi_mod.PrithviMAE
 
-        # Instantiate for T=1 static task, 512×512 input
+        # Instantiate for T=1 static task, img_size×img_size input
         full_model = PrithviMAE(
-            img_size          = 512,
+            img_size          = img_size,
             num_frames        = 1,
             patch_size        = (1, 16, 16),
             in_chans          = 6,
@@ -146,7 +150,7 @@ class PrithviFCNSegmentor(nn.Module):
             raise ValueError(f"Unknown adaptation strategy: {adaptation}")
 
         # ── 3. FCN decoder (always trained) ──────────────────────────────
-        self.decoder = PrithviFCNDecoder(in_channels=1024, num_classes=num_classes)
+        self.decoder = PrithviFCNDecoder(in_channels=1024, num_classes=num_classes, output_size=img_size)
 
         self._print_param_summary()
 

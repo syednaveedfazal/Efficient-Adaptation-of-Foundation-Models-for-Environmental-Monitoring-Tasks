@@ -1,0 +1,1360 @@
+{
+  "archs": {
+    "24l_lora_r8": {
+      "config": "configs/depth_merge/24l_lora_r8.yaml",
+      "model_name": "prithvi_fcn_lora_r8",
+      "params_total": 309392386,
+      "params_trainable": 5506050,
+      "params_inference_folded": 306246658,
+      "lora_modules_before_fold": 96,
+      "lora_modules_after_fold": 0,
+      "gflops_fwd": 730.414,
+      "gflops_fwd_encoder": 725.581,
+      "bs1_fp32": {
+        "ms_per_img": 56.138,
+        "img_per_s": 17.81,
+        "ms_per_batch_repeats": [
+          55.798,
+          56.138,
+          56.426
+        ],
+        "peak_vram_mb": 1340.5
+      },
+      "bs1_bf16": {
+        "ms_per_img": 12.736,
+        "img_per_s": 78.52,
+        "ms_per_batch_repeats": [
+          12.741,
+          12.735,
+          12.736
+        ],
+        "peak_vram_mb": 1906.5
+      },
+      "bs4_fp32": {
+        "ms_per_img": 52.68,
+        "img_per_s": 18.98,
+        "ms_per_batch_repeats": [
+          210.078,
+          210.722,
+          211.734
+        ],
+        "peak_vram_mb": 1748.9
+      },
+      "bs4_bf16": {
+        "ms_per_img": 11.689,
+        "img_per_s": 85.55,
+        "ms_per_batch_repeats": [
+          46.728,
+          46.757,
+          46.779
+        ],
+        "peak_vram_mb": 2266.8
+      }
+    },
+    "24l_exp1b": {
+      "config": "configs/depth_merge/24l_exp1b.yaml",
+      "model_name": "prithvi_fcn_sata_attn_ffn_mlerp",
+      "params_total": 309922051,
+      "params_trainable": 6035715,
+      "params_inference_folded": 306776323,
+      "lora_modules_before_fold": 96,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 444.829,
+      "gflops_fwd_encoder": 439.996,
+      "bs1_fp32": {
+        "ms_per_img": 37.675,
+        "img_per_s": 26.54,
+        "ms_per_batch_repeats": [
+          37.586,
+          37.675,
+          37.697
+        ],
+        "peak_vram_mb": 1254.5
+      },
+      "bs1_bf16": {
+        "ms_per_img": 11.554,
+        "img_per_s": 86.55,
+        "ms_per_batch_repeats": [
+          12.556,
+          11.554,
+          11.146
+        ],
+        "peak_vram_mb": 1831.4
+      },
+      "bs4_fp32": {
+        "ms_per_img": 33.528,
+        "img_per_s": 29.83,
+        "ms_per_batch_repeats": [
+          133.984,
+          134.111,
+          134.165
+        ],
+        "peak_vram_mb": 1398.6
+      },
+      "bs4_bf16": {
+        "ms_per_img": 8.643,
+        "img_per_s": 115.7,
+        "ms_per_batch_repeats": [
+          34.573,
+          34.574,
+          34.573
+        ],
+        "peak_vram_mb": 1965.0
+      }
+    },
+    "firstk6": {
+      "config": "configs/depth_merge/firstk6.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 82660354,
+      "params_trainable": 5532674,
+      "params_inference_folded": 79514626,
+      "lora_modules_before_fold": 24,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 188.644,
+      "gflops_fwd_encoder": 183.811,
+      "bs1_fp32": {
+        "ms_per_img": 14.804,
+        "img_per_s": 67.55,
+        "ms_per_batch_repeats": [
+          14.754,
+          14.805,
+          14.804
+        ],
+        "peak_vram_mb": 407.5
+      },
+      "bs1_bf16": {
+        "ms_per_img": 3.605,
+        "img_per_s": 277.41,
+        "ms_per_batch_repeats": [
+          3.605,
+          3.589,
+          3.622
+        ],
+        "peak_vram_mb": 541.2
+      },
+      "bs4_fp32": {
+        "ms_per_img": 13.706,
+        "img_per_s": 72.96,
+        "ms_per_batch_repeats": [
+          54.822,
+          54.825,
+          54.856
+        ],
+        "peak_vram_mb": 611.7
+      },
+      "bs4_bf16": {
+        "ms_per_img": 3.215,
+        "img_per_s": 311.07,
+        "ms_per_batch_repeats": [
+          12.859,
+          12.858,
+          12.859
+        ],
+        "peak_vram_mb": 697.3
+      }
+    },
+    "firstk8": {
+      "config": "configs/depth_merge/firstk8.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 108901378,
+      "params_trainable": 6589442,
+      "params_inference_folded": 104707074,
+      "lora_modules_before_fold": 32,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 248.841,
+      "gflops_fwd_encoder": 244.008,
+      "bs1_fp32": {
+        "ms_per_img": 19.468,
+        "img_per_s": 51.37,
+        "ms_per_batch_repeats": [
+          19.43,
+          19.468,
+          19.482
+        ],
+        "peak_vram_mb": 511.6
+      },
+      "bs1_bf16": {
+        "ms_per_img": 4.632,
+        "img_per_s": 215.87,
+        "ms_per_batch_repeats": [
+          4.625,
+          4.632,
+          4.646
+        ],
+        "peak_vram_mb": 693.3
+      },
+      "bs4_fp32": {
+        "ms_per_img": 18.046,
+        "img_per_s": 55.41,
+        "ms_per_batch_repeats": [
+          72.183,
+          72.183,
+          72.215
+        ],
+        "peak_vram_mb": 739.9
+      },
+      "bs4_bf16": {
+        "ms_per_img": 4.153,
+        "img_per_s": 240.77,
+        "ms_per_batch_repeats": [
+          16.605,
+          16.614,
+          16.613
+        ],
+        "peak_vram_mb": 873.4
+      }
+    },
+    "firstk10": {
+      "config": "configs/depth_merge/firstk10.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 135142402,
+      "params_trainable": 7646210,
+      "params_inference_folded": 129899522,
+      "lora_modules_before_fold": 40,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 309.037,
+      "gflops_fwd_encoder": 304.205,
+      "bs1_fp32": {
+        "ms_per_img": 24.09,
+        "img_per_s": 41.51,
+        "ms_per_batch_repeats": [
+          24.079,
+          24.09,
+          24.128
+        ],
+        "peak_vram_mb": 615.7
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.639,
+        "img_per_s": 177.33,
+        "ms_per_batch_repeats": [
+          5.639,
+          5.678,
+          5.638
+        ],
+        "peak_vram_mb": 845.5
+      },
+      "bs4_fp32": {
+        "ms_per_img": 22.411,
+        "img_per_s": 44.62,
+        "ms_per_batch_repeats": [
+          89.607,
+          89.642,
+          89.656
+        ],
+        "peak_vram_mb": 868.0
+      },
+      "bs4_bf16": {
+        "ms_per_img": 5.095,
+        "img_per_s": 196.28,
+        "ms_per_batch_repeats": [
+          20.379,
+          20.374,
+          20.38
+        ],
+        "peak_vram_mb": 1049.6
+      }
+    },
+    "firstk12": {
+      "config": "configs/depth_merge/firstk12.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 161383426,
+      "params_trainable": 8702978,
+      "params_inference_folded": 155091970,
+      "lora_modules_before_fold": 48,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 369.234,
+      "gflops_fwd_encoder": 364.401,
+      "bs1_fp32": {
+        "ms_per_img": 28.827,
+        "img_per_s": 34.69,
+        "ms_per_batch_repeats": [
+          28.744,
+          28.827,
+          28.857
+        ],
+        "peak_vram_mb": 719.9
+      },
+      "bs1_bf16": {
+        "ms_per_img": 6.699,
+        "img_per_s": 149.28,
+        "ms_per_batch_repeats": [
+          6.674,
+          6.716,
+          6.699
+        ],
+        "peak_vram_mb": 997.6
+      },
+      "bs4_fp32": {
+        "ms_per_img": 26.788,
+        "img_per_s": 37.33,
+        "ms_per_batch_repeats": [
+          107.153,
+          107.154,
+          107.197
+        ],
+        "peak_vram_mb": 996.1
+      },
+      "bs4_bf16": {
+        "ms_per_img": 6.042,
+        "img_per_s": 165.51,
+        "ms_per_batch_repeats": [
+          24.167,
+          24.177,
+          24.156
+        ],
+        "peak_vram_mb": 1225.8
+      }
+    },
+    "firstk16": {
+      "config": "configs/depth_merge/firstk16.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 213865474,
+      "params_trainable": 10816514,
+      "params_inference_folded": 205476866,
+      "lora_modules_before_fold": 64,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 489.627,
+      "gflops_fwd_encoder": 484.794,
+      "bs1_fp32": {
+        "ms_per_img": 38.24,
+        "img_per_s": 26.15,
+        "ms_per_batch_repeats": [
+          38.042,
+          38.24,
+          38.257
+        ],
+        "peak_vram_mb": 928.1
+      },
+      "bs1_bf16": {
+        "ms_per_img": 8.75,
+        "img_per_s": 114.29,
+        "ms_per_batch_repeats": [
+          8.75,
+          8.746,
+          8.759
+        ],
+        "peak_vram_mb": 1301.9
+      },
+      "bs4_fp32": {
+        "ms_per_img": 35.519,
+        "img_per_s": 28.15,
+        "ms_per_batch_repeats": [
+          142.011,
+          142.077,
+          142.081
+        ],
+        "peak_vram_mb": 1252.4
+      },
+      "bs4_bf16": {
+        "ms_per_img": 7.922,
+        "img_per_s": 126.23,
+        "ms_per_batch_repeats": [
+          31.706,
+          31.687,
+          31.676
+        ],
+        "peak_vram_mb": 1578.1
+      }
+    },
+    "firstk6_mid": {
+      "config": "configs/depth_merge/firstk6_mid.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 82660354,
+      "params_trainable": 5532674,
+      "params_inference_folded": 79514626,
+      "lora_modules_before_fold": 24,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 116.978,
+      "gflops_fwd_encoder": 112.145,
+      "bs1_fp32": {
+        "ms_per_img": 9.932,
+        "img_per_s": 100.68,
+        "ms_per_batch_repeats": [
+          9.88,
+          9.932,
+          9.937
+        ],
+        "peak_vram_mb": 387.7
+      },
+      "bs1_bf16": {
+        "ms_per_img": 3.564,
+        "img_per_s": 280.55,
+        "ms_per_batch_repeats": [
+          3.685,
+          3.564,
+          3.493
+        ],
+        "peak_vram_mb": 521.6
+      },
+      "bs4_fp32": {
+        "ms_per_img": 8.78,
+        "img_per_s": 113.9,
+        "ms_per_batch_repeats": [
+          35.135,
+          35.115,
+          35.119
+        ],
+        "peak_vram_mb": 531.7
+      },
+      "bs4_bf16": {
+        "ms_per_img": 2.428,
+        "img_per_s": 411.86,
+        "ms_per_batch_repeats": [
+          9.714,
+          9.712,
+          9.711
+        ],
+        "peak_vram_mb": 617.2
+      }
+    },
+    "firstk6_dense": {
+      "config": "configs/depth_merge/firstk6_dense.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 82660354,
+      "params_trainable": 5532674,
+      "params_inference_folded": 79514626,
+      "lora_modules_before_fold": 24,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 117.205,
+      "gflops_fwd_encoder": 112.372,
+      "bs1_fp32": {
+        "ms_per_img": 10.311,
+        "img_per_s": 96.98,
+        "ms_per_batch_repeats": [
+          10.278,
+          10.311,
+          10.332
+        ],
+        "peak_vram_mb": 387.5
+      },
+      "bs1_bf16": {
+        "ms_per_img": 4.722,
+        "img_per_s": 211.77,
+        "ms_per_batch_repeats": [
+          4.633,
+          4.722,
+          4.779
+        ],
+        "peak_vram_mb": 527.0
+      },
+      "bs4_fp32": {
+        "ms_per_img": 9.091,
+        "img_per_s": 110.0,
+        "ms_per_batch_repeats": [
+          36.356,
+          36.364,
+          36.389
+        ],
+        "peak_vram_mb": 531.7
+      },
+      "bs4_bf16": {
+        "ms_per_img": 2.748,
+        "img_per_s": 363.87,
+        "ms_per_batch_repeats": [
+          10.984,
+          10.993,
+          10.993
+        ],
+        "peak_vram_mb": 643.7
+      }
+    },
+    "firstk8_mid": {
+      "config": "configs/depth_merge/firstk8_mid.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 108901378,
+      "params_trainable": 6589442,
+      "params_inference_folded": 104707074,
+      "lora_modules_before_fold": 32,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 159.428,
+      "gflops_fwd_encoder": 154.595,
+      "bs1_fp32": {
+        "ms_per_img": 13.659,
+        "img_per_s": 73.21,
+        "ms_per_batch_repeats": [
+          13.605,
+          13.659,
+          13.666
+        ],
+        "peak_vram_mb": 483.6
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.325,
+        "img_per_s": 187.8,
+        "ms_per_batch_repeats": [
+          5.475,
+          5.325,
+          5.014
+        ],
+        "peak_vram_mb": 671.1
+      },
+      "bs4_fp32": {
+        "ms_per_img": 12.137,
+        "img_per_s": 82.4,
+        "ms_per_batch_repeats": [
+          48.506,
+          48.556,
+          48.546
+        ],
+        "peak_vram_mb": 627.8
+      },
+      "bs4_bf16": {
+        "ms_per_img": 3.399,
+        "img_per_s": 294.2,
+        "ms_per_batch_repeats": [
+          13.594,
+          13.602,
+          13.596
+        ],
+        "peak_vram_mb": 786.8
+      }
+    },
+    "firstk8_dense": {
+      "config": "configs/depth_merge/firstk8_dense.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 108901378,
+      "params_trainable": 6589442,
+      "params_inference_folded": 104707074,
+      "lora_modules_before_fold": 32,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 159.655,
+      "gflops_fwd_encoder": 154.822,
+      "bs1_fp32": {
+        "ms_per_img": 14.062,
+        "img_per_s": 71.11,
+        "ms_per_batch_repeats": [
+          14.012,
+          14.062,
+          14.081
+        ],
+        "peak_vram_mb": 483.6
+      },
+      "bs1_bf16": {
+        "ms_per_img": 6.279,
+        "img_per_s": 159.27,
+        "ms_per_batch_repeats": [
+          6.18,
+          6.279,
+          6.366
+        ],
+        "peak_vram_mb": 675.2
+      },
+      "bs4_fp32": {
+        "ms_per_img": 12.464,
+        "img_per_s": 80.23,
+        "ms_per_batch_repeats": [
+          49.836,
+          49.855,
+          49.892
+        ],
+        "peak_vram_mb": 627.8
+      },
+      "bs4_bf16": {
+        "ms_per_img": 3.721,
+        "img_per_s": 268.75,
+        "ms_per_batch_repeats": [
+          14.881,
+          14.884,
+          14.886
+        ],
+        "peak_vram_mb": 801.4
+      }
+    },
+    "firstk10_late": {
+      "config": "configs/depth_merge/firstk10_late.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 135142402,
+      "params_trainable": 7646210,
+      "params_inference_folded": 129899522,
+      "lora_modules_before_fold": 40,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449
+      ],
+      "gflops_fwd": 273.318,
+      "gflops_fwd_encoder": 268.485,
+      "bs1_fp32": {
+        "ms_per_img": 21.842,
+        "img_per_s": 45.78,
+        "ms_per_batch_repeats": [
+          21.803,
+          21.842,
+          21.853
+        ],
+        "peak_vram_mb": 579.7
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.406,
+        "img_per_s": 184.99,
+        "ms_per_batch_repeats": [
+          5.404,
+          5.406,
+          5.406
+        ],
+        "peak_vram_mb": 809.4
+      },
+      "bs4_fp32": {
+        "ms_per_img": 20.036,
+        "img_per_s": 49.91,
+        "ms_per_batch_repeats": [
+          79.973,
+          80.143,
+          80.221
+        ],
+        "peak_vram_mb": 723.9
+      },
+      "bs4_bf16": {
+        "ms_per_img": 4.765,
+        "img_per_s": 209.88,
+        "ms_per_batch_repeats": [
+          19.061,
+          19.058,
+          19.049
+        ],
+        "peak_vram_mb": 906.0
+      }
+    },
+    "firstk10_mid": {
+      "config": "configs/depth_merge/firstk10_mid.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 135142402,
+      "params_trainable": 7646210,
+      "params_inference_folded": 129899522,
+      "lora_modules_before_fold": 40,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 183.679,
+      "gflops_fwd_encoder": 178.846,
+      "bs1_fp32": {
+        "ms_per_img": 15.761,
+        "img_per_s": 63.45,
+        "ms_per_batch_repeats": [
+          15.741,
+          15.761,
+          15.762
+        ],
+        "peak_vram_mb": 579.7
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.824,
+        "img_per_s": 171.7,
+        "ms_per_batch_repeats": [
+          5.259,
+          5.824,
+          6.306
+        ],
+        "peak_vram_mb": 815.3
+      },
+      "bs4_fp32": {
+        "ms_per_img": 13.908,
+        "img_per_s": 71.9,
+        "ms_per_batch_repeats": [
+          55.617,
+          55.632,
+          55.644
+        ],
+        "peak_vram_mb": 723.9
+      },
+      "bs4_bf16": {
+        "ms_per_img": 3.807,
+        "img_per_s": 262.66,
+        "ms_per_batch_repeats": [
+          15.229,
+          15.227,
+          15.232
+        ],
+        "peak_vram_mb": 932.5
+      }
+    },
+    "firstk10_dense": {
+      "config": "configs/depth_merge/firstk10_dense.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 135142402,
+      "params_trainable": 7646210,
+      "params_inference_folded": 129899522,
+      "lora_modules_before_fold": 40,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 184.132,
+      "gflops_fwd_encoder": 179.299,
+      "bs1_fp32": {
+        "ms_per_img": 16.572,
+        "img_per_s": 60.34,
+        "ms_per_batch_repeats": [
+          16.531,
+          16.572,
+          16.58
+        ],
+        "peak_vram_mb": 579.7
+      },
+      "bs1_bf16": {
+        "ms_per_img": 7.759,
+        "img_per_s": 128.89,
+        "ms_per_batch_repeats": [
+          7.759,
+          7.756,
+          7.864
+        ],
+        "peak_vram_mb": 818.4
+      },
+      "bs4_fp32": {
+        "ms_per_img": 14.53,
+        "img_per_s": 68.82,
+        "ms_per_batch_repeats": [
+          58.088,
+          58.12,
+          58.146
+        ],
+        "peak_vram_mb": 723.9
+      },
+      "bs4_bf16": {
+        "ms_per_img": 4.448,
+        "img_per_s": 224.83,
+        "ms_per_batch_repeats": [
+          17.785,
+          17.792,
+          17.791
+        ],
+        "peak_vram_mb": 946.5
+      }
+    },
+    "firstk12_late": {
+      "config": "configs/depth_merge/firstk12_late.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 161383426,
+      "params_trainable": 8702978,
+      "params_inference_folded": 155091970,
+      "lora_modules_before_fold": 48,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 297.568,
+      "gflops_fwd_encoder": 292.735,
+      "bs1_fp32": {
+        "ms_per_img": 23.877,
+        "img_per_s": 41.88,
+        "ms_per_batch_repeats": [
+          23.82,
+          23.877,
+          23.887
+        ],
+        "peak_vram_mb": 676.0
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.89,
+        "img_per_s": 169.77,
+        "ms_per_batch_repeats": [
+          5.89,
+          5.899,
+          5.886
+        ],
+        "peak_vram_mb": 953.6
+      },
+      "bs4_fp32": {
+        "ms_per_img": 21.807,
+        "img_per_s": 45.86,
+        "ms_per_batch_repeats": [
+          87.228,
+          87.219,
+          87.371
+        ],
+        "peak_vram_mb": 820.0
+      },
+      "bs4_bf16": {
+        "ms_per_img": 5.165,
+        "img_per_s": 193.61,
+        "ms_per_batch_repeats": [
+          20.662,
+          20.656,
+          20.66
+        ],
+        "peak_vram_mb": 1051.1
+      }
+    },
+    "firstk12_mid": {
+      "config": "configs/depth_merge/firstk12_mid.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 161383426,
+      "params_trainable": 8702978,
+      "params_inference_folded": 155091970,
+      "lora_modules_before_fold": 48,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 225.902,
+      "gflops_fwd_encoder": 221.069,
+      "bs1_fp32": {
+        "ms_per_img": 19.09,
+        "img_per_s": 52.38,
+        "ms_per_batch_repeats": [
+          19.054,
+          19.09,
+          19.11
+        ],
+        "peak_vram_mb": 676.3
+      },
+      "bs1_bf16": {
+        "ms_per_img": 6.829,
+        "img_per_s": 146.44,
+        "ms_per_batch_repeats": [
+          6.906,
+          6.829,
+          6.745
+        ],
+        "peak_vram_mb": 959.7
+      },
+      "bs4_fp32": {
+        "ms_per_img": 16.946,
+        "img_per_s": 59.01,
+        "ms_per_batch_repeats": [
+          67.69,
+          67.783,
+          67.792
+        ],
+        "peak_vram_mb": 820.0
+      },
+      "bs4_bf16": {
+        "ms_per_img": 4.468,
+        "img_per_s": 223.81,
+        "ms_per_batch_repeats": [
+          17.872,
+          17.876,
+          17.872
+        ],
+        "peak_vram_mb": 1076.1
+      }
+    },
+    "firstk12_dense": {
+      "config": "configs/depth_merge/firstk12_dense.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 161383426,
+      "params_trainable": 8702978,
+      "params_inference_folded": 155091970,
+      "lora_modules_before_fold": 48,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 226.355,
+      "gflops_fwd_encoder": 221.522,
+      "bs1_fp32": {
+        "ms_per_img": 19.972,
+        "img_per_s": 50.07,
+        "ms_per_batch_repeats": [
+          19.854,
+          19.972,
+          19.997
+        ],
+        "peak_vram_mb": 676.0
+      },
+      "bs1_bf16": {
+        "ms_per_img": 8.317,
+        "img_per_s": 120.23,
+        "ms_per_batch_repeats": [
+          7.768,
+          8.317,
+          9.041
+        ],
+        "peak_vram_mb": 963.5
+      },
+      "bs4_fp32": {
+        "ms_per_img": 17.554,
+        "img_per_s": 56.97,
+        "ms_per_batch_repeats": [
+          70.177,
+          70.215,
+          70.255
+        ],
+        "peak_vram_mb": 820.0
+      },
+      "bs4_bf16": {
+        "ms_per_img": 5.098,
+        "img_per_s": 196.17,
+        "ms_per_batch_repeats": [
+          20.389,
+          20.392,
+          20.391
+        ],
+        "peak_vram_mb": 1094.6
+      }
+    },
+    "firstk16_late": {
+      "config": "configs/depth_merge/firstk16_late.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 213865474,
+      "params_trainable": 10816514,
+      "params_inference_folded": 205476866,
+      "lora_modules_before_fold": 64,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 346.295,
+      "gflops_fwd_encoder": 341.463,
+      "bs1_fp32": {
+        "ms_per_img": 28.398,
+        "img_per_s": 35.21,
+        "ms_per_batch_repeats": [
+          28.338,
+          28.398,
+          28.412
+        ],
+        "peak_vram_mb": 868.2
+      },
+      "bs1_bf16": {
+        "ms_per_img": 7.971,
+        "img_per_s": 125.46,
+        "ms_per_batch_repeats": [
+          7.619,
+          8.129,
+          7.971
+        ],
+        "peak_vram_mb": 1247.7
+      },
+      "bs4_fp32": {
+        "ms_per_img": 25.633,
+        "img_per_s": 39.01,
+        "ms_per_batch_repeats": [
+          102.206,
+          102.569,
+          102.533
+        ],
+        "peak_vram_mb": 1012.2
+      },
+      "bs4_bf16": {
+        "ms_per_img": 6.288,
+        "img_per_s": 159.04,
+        "ms_per_batch_repeats": [
+          25.15,
+          25.151,
+          25.153
+        ],
+        "peak_vram_mb": 1364.4
+      }
+    },
+    "firstk16_mid": {
+      "config": "configs/depth_merge/firstk16_mid.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 213865474,
+      "params_trainable": 10816514,
+      "params_inference_folded": 205476866,
+      "lora_modules_before_fold": 64,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 292.603,
+      "gflops_fwd_encoder": 287.77,
+      "bs1_fp32": {
+        "ms_per_img": 24.908,
+        "img_per_s": 40.15,
+        "ms_per_batch_repeats": [
+          24.848,
+          24.908,
+          24.915
+        ],
+        "peak_vram_mb": 868.2
+      },
+      "bs1_bf16": {
+        "ms_per_img": 8.387,
+        "img_per_s": 119.24,
+        "ms_per_batch_repeats": [
+          8.387,
+          8.638,
+          8.379
+        ],
+        "peak_vram_mb": 1251.8
+      },
+      "bs4_fp32": {
+        "ms_per_img": 22.028,
+        "img_per_s": 45.4,
+        "ms_per_batch_repeats": [
+          88.028,
+          88.112,
+          88.152
+        ],
+        "peak_vram_mb": 1012.2
+      },
+      "bs4_bf16": {
+        "ms_per_img": 5.845,
+        "img_per_s": 171.08,
+        "ms_per_batch_repeats": [
+          23.383,
+          23.381,
+          23.379
+        ],
+        "peak_vram_mb": 1380.4
+      }
+    },
+    "firstk16_dense": {
+      "config": "configs/depth_merge/firstk16_dense.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 213865474,
+      "params_trainable": 10816514,
+      "params_inference_folded": 205476866,
+      "lora_modules_before_fold": 64,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449,
+        449
+      ],
+      "gflops_fwd": 293.282,
+      "gflops_fwd_encoder": 288.449,
+      "bs1_fp32": {
+        "ms_per_img": 26.147,
+        "img_per_s": 38.25,
+        "ms_per_batch_repeats": [
+          26.1,
+          26.147,
+          26.167
+        ],
+        "peak_vram_mb": 868.0
+      },
+      "bs1_bf16": {
+        "ms_per_img": 11.261,
+        "img_per_s": 88.81,
+        "ms_per_batch_repeats": [
+          10.767,
+          11.261,
+          12.555
+        ],
+        "peak_vram_mb": 1251.8
+      },
+      "bs4_fp32": {
+        "ms_per_img": 22.985,
+        "img_per_s": 43.51,
+        "ms_per_batch_repeats": [
+          91.837,
+          91.938,
+          91.983
+        ],
+        "peak_vram_mb": 1012.2
+      },
+      "bs4_bf16": {
+        "ms_per_img": 6.804,
+        "img_per_s": 146.97,
+        "ms_per_batch_repeats": [
+          27.21,
+          27.216,
+          27.22
+        ],
+        "peak_vram_mb": 1383.4
+      }
+    },
+    "p100m_lora_r8": {
+      "config": "configs/depth_merge/p100m_lora_r8.yaml",
+      "model_name": "prithvi_firstk",
+      "params_total": 89187330,
+      "params_trainable": 2950146,
+      "params_inference_folded": 88007682,
+      "lora_modules_before_fold": 48,
+      "lora_modules_after_fold": 0,
+      "token_counts_attn": [
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025,
+        1025
+      ],
+      "gflops_fwd": 218.887,
+      "gflops_fwd_encoder": 215.262,
+      "bs1_fp32": {
+        "ms_per_img": 18.4,
+        "img_per_s": 54.35,
+        "ms_per_batch_repeats": [
+          18.386,
+          18.4,
+          18.406
+        ],
+        "peak_vram_mb": 441.5
+      },
+      "bs1_bf16": {
+        "ms_per_img": 5.059,
+        "img_per_s": 197.65,
+        "ms_per_batch_repeats": [
+          5.07,
+          5.059,
+          5.059
+        ],
+        "peak_vram_mb": 602.8
+      },
+      "bs4_fp32": {
+        "ms_per_img": 16.791,
+        "img_per_s": 59.55,
+        "ms_per_batch_repeats": [
+          67.158,
+          67.166,
+          67.208
+        ],
+        "peak_vram_mb": 647.8
+      },
+      "bs4_bf16": {
+        "ms_per_img": 4.192,
+        "img_per_s": 238.54,
+        "ms_per_batch_repeats": [
+          16.768,
+          16.771,
+          16.769
+        ],
+        "peak_vram_mb": 772.1
+      }
+    }
+  },
+  "meta": {
+    "gpu": "NVIDIA A40",
+    "torch": "2.14.1+cu126",
+    "cuda_matmul_allow_tf32": false,
+    "cudnn_allow_tf32": true,
+    "float32_matmul_precision": "highest",
+    "sdpa_flash_enabled": true,
+    "sdpa_mem_efficient_enabled": true,
+    "warmup": 20,
+    "iters": 100,
+    "repeats": 3,
+    "statistic": "median of repeats",
+    "input": "512x512, 6 bands, first val_dev tiles",
+    "date": "2026-12-02T18:49:14"
+  }
+}

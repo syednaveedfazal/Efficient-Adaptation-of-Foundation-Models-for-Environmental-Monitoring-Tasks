@@ -118,6 +118,7 @@ class SegmentationModule(pl.LightningModule):
 
         # Loss — shared across all models
         self.criterion = build_loss(cfg["loss"])
+        self.ignore_index = int(cfg.get("loss", {}).get("ignore_index", -100))
 
         # Optional knowledge distillation from a frozen Prithvi LoRA teacher.
         # Stored inside a 1-tuple so PyTorch doesn't register teacher params/buffers
@@ -135,6 +136,35 @@ class SegmentationModule(pl.LightningModule):
                 raise ValueError("feat_distill_mid > 0 requires feat_distill_pairs")
             self._teacher_holder = (build_teacher(cfg),)
         self.aux_loss_weight = float(cfg.get("aux_loss_weight", 0.0))
+        # Optional slim checkpoints (opt-in, trainer.slim_checkpoint: true): drop frozen
+        # parameters (rebuilt identically from the pretrained file at construction) and
+        # optimizer/scheduler state. Loading then tolerates exactly those missing keys.
+        self.slim_checkpoint = bool(cfg.get("trainer", {}).get("slim_checkpoint", False))
+        if self.slim_checkpoint:
+            self.strict_loading = False
+
+    def on_save_checkpoint(self, checkpoint: dict) -> None:
+        if not self.slim_checkpoint:
+            return
+        frozen = {n for n, p in self.named_parameters() if not p.requires_grad}
+        checkpoint["state_dict"] = {k: v for k, v in checkpoint["state_dict"].items() if k not in frozen}
+        checkpoint.pop("optimizer_states", None)
+        checkpoint.pop("lr_schedulers", None)
+        checkpoint["slim_checkpoint"] = True
+
+    def on_load_checkpoint(self, checkpoint: dict) -> None:
+        if not checkpoint.get("slim_checkpoint"):
+            return
+        frozen = {n for n, p in self.named_parameters() if not p.requires_grad}
+        expected = set(self.state_dict().keys())
+        got = set(checkpoint["state_dict"].keys())
+        bad_missing = (expected - got) - frozen
+        unexpected = got - expected
+        if bad_missing or unexpected:
+            raise RuntimeError(
+                f"slim checkpoint mismatch: missing non-frozen={sorted(bad_missing)[:5]} "
+                f"unexpected={sorted(unexpected)[:5]}"
+            )
 
     @property
     def teacher(self):
@@ -169,8 +199,9 @@ class SegmentationModule(pl.LightningModule):
         if getattr(self, "_pool", None) is None:
             self.on_validation_epoch_start()
         preds = logits.argmax(dim=1)
+        valid = masks != self.ignore_index
         for c in range(self._pool.shape[0]):
-            p, t = preds == c, masks == c
+            p, t = (preds == c) & valid, (masks == c) & valid
             self._pool[c, 0] += (p & t).sum()
             self._pool[c, 1] += (p & ~t).sum()
             self._pool[c, 2] += (~p & t).sum()

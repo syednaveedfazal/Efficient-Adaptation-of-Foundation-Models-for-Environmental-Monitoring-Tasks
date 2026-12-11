@@ -1,0 +1,1020 @@
+{
+  "device": "NVIDIA A40",
+  "pytorch_version": "2.14.1+cu126",
+  "precision": "fp16_amp",
+  "batch_sizes": [
+    1,
+    4
+  ],
+  "models": {
+    "resnet18_fcn": {
+      "label": "ResNet-18 FCN",
+      "total_params": 13499138,
+      "total_params_m": 13.5,
+      "legacy_script_fwd_gflops": 727.96,
+      "legacy_script_bwd_gflops": 1455.92,
+      "uniform_fwd_gflops_2mac": 56.2288,
+      "analytical_encoder_gflops": null,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 2.745,
+          "median_batch_ms": 2.744,
+          "std_batch_ms": 0.029,
+          "p95_batch_ms": 2.801,
+          "ms_per_image": 2.744,
+          "mean_ms_per_image": 2.745,
+          "throughput_imgs_per_s": 364.39,
+          "peak_vram_mb": 145.8
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 8.02,
+          "median_batch_ms": 8.02,
+          "std_batch_ms": 0.008,
+          "p95_batch_ms": 8.032,
+          "ms_per_image": 2.005,
+          "mean_ms_per_image": 2.005,
+          "throughput_imgs_per_s": 498.76,
+          "peak_vram_mb": 335.0
+        }
+      }
+    },
+    "unet_scratch": {
+      "label": "UNet (Baseline)",
+      "total_params": 23619377,
+      "total_params_m": 23.62,
+      "legacy_script_fwd_gflops": 727.96,
+      "legacy_script_bwd_gflops": 1455.92,
+      "uniform_fwd_gflops_2mac": 437.1664,
+      "analytical_encoder_gflops": null,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 16.671,
+          "median_batch_ms": 16.67,
+          "std_batch_ms": 0.01,
+          "p95_batch_ms": 16.69,
+          "ms_per_image": 16.67,
+          "mean_ms_per_image": 16.671,
+          "throughput_imgs_per_s": 59.99,
+          "peak_vram_mb": 749.9
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 62.138,
+          "median_batch_ms": 62.137,
+          "std_batch_ms": 0.09,
+          "p95_batch_ms": 62.316,
+          "ms_per_image": 15.534,
+          "mean_ms_per_image": 15.535,
+          "throughput_imgs_per_s": 64.37,
+          "peak_vram_mb": 2585.5
+        }
+      }
+    },
+    "prithvi_fcn_distill_12l": {
+      "label": "Prithvi-12L Distilled",
+      "total_params": 155091970,
+      "total_params_m": 155.09,
+      "legacy_script_fwd_gflops": 366.78,
+      "legacy_script_bwd_gflops": 733.5599,
+      "uniform_fwd_gflops_2mac": 369.2341,
+      "analytical_encoder_gflops": 361.18,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 6.617,
+          "median_batch_ms": 6.617,
+          "std_batch_ms": 0.005,
+          "p95_batch_ms": 6.624,
+          "ms_per_image": 6.617,
+          "mean_ms_per_image": 6.617,
+          "throughput_imgs_per_s": 151.12,
+          "peak_vram_mb": 983.5
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 24.439,
+          "median_batch_ms": 24.439,
+          "std_batch_ms": 0.029,
+          "p95_batch_ms": 24.465,
+          "ms_per_image": 6.11,
+          "mean_ms_per_image": 6.11,
+          "throughput_imgs_per_s": 163.67,
+          "peak_vram_mb": 1227.8
+        }
+      }
+    },
+    "prithvi_fcn_24l_lora_folded": {
+      "label": "Prithvi 24L LoRA (Folded Weights)",
+      "total_params": 306246658,
+      "total_params_m": 306.25,
+      "legacy_script_fwd_gflops": 727.96,
+      "legacy_script_bwd_gflops": 1455.92,
+      "uniform_fwd_gflops_2mac": 730.414,
+      "analytical_encoder_gflops": null,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 12.658,
+          "median_batch_ms": 12.651,
+          "std_batch_ms": 0.036,
+          "p95_batch_ms": 12.729,
+          "ms_per_image": 12.651,
+          "mean_ms_per_image": 12.658,
+          "throughput_imgs_per_s": 79.04,
+          "peak_vram_mb": 1908.6
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 47.017,
+          "median_batch_ms": 47.066,
+          "std_batch_ms": 0.091,
+          "p95_batch_ms": 47.104,
+          "ms_per_image": 11.766,
+          "mean_ms_per_image": 11.754,
+          "throughput_imgs_per_s": 84.99,
+          "peak_vram_mb": 2284.8
+        }
+      }
+    },
+    "prithvi_fcn_lora_r8": {
+      "label": "Prithvi LoRA r=8 (Unmerged)",
+      "total_params": 309392386,
+      "total_params_m": 309.39,
+      "legacy_script_fwd_gflops": 727.96,
+      "legacy_script_bwd_gflops": 733.56,
+      "uniform_fwd_gflops_2mac": 736.8628,
+      "analytical_encoder_gflops": null,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 26.224,
+          "median_batch_ms": 26.223,
+          "std_batch_ms": 0.01,
+          "p95_batch_ms": 26.24,
+          "ms_per_image": 26.223,
+          "mean_ms_per_image": 26.224,
+          "throughput_imgs_per_s": 38.13,
+          "peak_vram_mb": 1364.0
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 85.552,
+          "median_batch_ms": 85.555,
+          "std_batch_ms": 0.024,
+          "p95_batch_ms": 85.589,
+          "ms_per_image": 21.389,
+          "mean_ms_per_image": 21.388,
+          "throughput_imgs_per_s": 46.75,
+          "peak_vram_mb": 1795.5
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora": {
+      "label": "Prithvi 4:1 SATA + TopoLoRA (SDPA)",
+      "total_params": 308742403,
+      "total_params_m": 308.74,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 583.0181,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 26.897,
+          "median_batch_ms": 26.971,
+          "std_batch_ms": 0.394,
+          "p95_batch_ms": 27.288,
+          "ms_per_image": 26.971,
+          "mean_ms_per_image": 26.897,
+          "throughput_imgs_per_s": 37.08,
+          "peak_vram_mb": 1348.3
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 72.334,
+          "median_batch_ms": 72.337,
+          "std_batch_ms": 0.043,
+          "p95_batch_ms": 72.402,
+          "ms_per_image": 18.084,
+          "mean_ms_per_image": 18.084,
+          "throughput_imgs_per_s": 55.3,
+          "peak_vram_mb": 1743.6
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora_folded": {
+      "label": "Prithvi 4:1 SATA + TopoLoRA (Folded)",
+      "total_params": 306776323,
+      "total_params_m": 306.78,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 580.4975,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 20.464,
+          "median_batch_ms": 20.433,
+          "std_batch_ms": 0.128,
+          "p95_batch_ms": 20.908,
+          "ms_per_image": 20.433,
+          "mean_ms_per_image": 20.464,
+          "throughput_imgs_per_s": 48.94,
+          "peak_vram_mb": 1737.3
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 56.094,
+          "median_batch_ms": 56.096,
+          "std_batch_ms": 0.099,
+          "p95_batch_ms": 56.248,
+          "ms_per_image": 14.024,
+          "mean_ms_per_image": 14.023,
+          "throughput_imgs_per_s": 71.31,
+          "peak_vram_mb": 2133.1
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora_cached": {
+      "label": "Prithvi 4:1 SATA Cached (SDPA)",
+      "total_params": 308742403,
+      "total_params_m": 308.74,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 579.6207,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 19.504,
+          "median_batch_ms": 19.502,
+          "std_batch_ms": 0.012,
+          "p95_batch_ms": 19.527,
+          "ms_per_image": 19.502,
+          "mean_ms_per_image": 19.504,
+          "throughput_imgs_per_s": 51.28,
+          "peak_vram_mb": 1379.2
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 59.878,
+          "median_batch_ms": 59.876,
+          "std_batch_ms": 0.022,
+          "p95_batch_ms": 59.912,
+          "ms_per_image": 14.969,
+          "mean_ms_per_image": 14.97,
+          "throughput_imgs_per_s": 66.8,
+          "peak_vram_mb": 1770.8
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora_cached_folded": {
+      "label": "Prithvi 4:1 SATA Cached (Folded)",
+      "total_params": 306776323,
+      "total_params_m": 306.78,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 577.1002,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 13.302,
+          "median_batch_ms": 13.313,
+          "std_batch_ms": 0.029,
+          "p95_batch_ms": 13.334,
+          "ms_per_image": 13.313,
+          "mean_ms_per_image": 13.302,
+          "throughput_imgs_per_s": 75.11,
+          "peak_vram_mb": 1761.3
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 43.891,
+          "median_batch_ms": 43.89,
+          "std_batch_ms": 0.089,
+          "p95_batch_ms": 44.016,
+          "ms_per_image": 10.972,
+          "mean_ms_per_image": 10.973,
+          "throughput_imgs_per_s": 91.14,
+          "peak_vram_mb": 2128.2
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora_refresh4": {
+      "label": "Prithvi 4:1 SATA Refresh-4 (SDPA)",
+      "total_params": 308742403,
+      "total_params_m": 308.74,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 580.3001,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 20.433,
+          "median_batch_ms": 20.435,
+          "std_batch_ms": 0.012,
+          "p95_batch_ms": 20.453,
+          "ms_per_image": 20.435,
+          "mean_ms_per_image": 20.433,
+          "throughput_imgs_per_s": 48.94,
+          "peak_vram_mb": 1412.1
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 62.593,
+          "median_batch_ms": 62.593,
+          "std_batch_ms": 0.033,
+          "p95_batch_ms": 62.647,
+          "ms_per_image": 15.648,
+          "mean_ms_per_image": 15.648,
+          "throughput_imgs_per_s": 63.9,
+          "peak_vram_mb": 1802.8
+        }
+      }
+    },
+    "prithvi_fcn_sata_topolora_refresh4_folded": {
+      "label": "Prithvi 4:1 SATA Refresh-4 (Folded)",
+      "total_params": 306776323,
+      "total_params_m": 306.78,
+      "legacy_script_fwd_gflops": 573.3411,
+      "legacy_script_bwd_gflops": 578.9411,
+      "uniform_fwd_gflops_2mac": 577.7796,
+      "analytical_encoder_gflops": 567.7411,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 14.289,
+          "median_batch_ms": 14.29,
+          "std_batch_ms": 0.009,
+          "p95_batch_ms": 14.303,
+          "ms_per_image": 14.29,
+          "mean_ms_per_image": 14.289,
+          "throughput_imgs_per_s": 69.98,
+          "peak_vram_mb": 1793.3
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 46.442,
+          "median_batch_ms": 46.447,
+          "std_batch_ms": 0.069,
+          "p95_batch_ms": 46.577,
+          "ms_per_image": 11.612,
+          "mean_ms_per_image": 11.611,
+          "throughput_imgs_per_s": 86.12,
+          "peak_vram_mb": 2160.2
+        }
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b": {
+      "label": "Prithvi Exp 1B Attn+FFN Ref-4 (SDPA)",
+      "total_params": 309922051,
+      "total_params_m": 309.92,
+      "legacy_script_fwd_gflops": 440.39,
+      "legacy_script_bwd_gflops": 445.99,
+      "uniform_fwd_gflops_2mac": 448.8614,
+      "analytical_encoder_gflops": 434.79,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 23.93,
+          "median_batch_ms": 23.9,
+          "std_batch_ms": 0.13,
+          "p95_batch_ms": 24.204,
+          "ms_per_image": 23.9,
+          "mean_ms_per_image": 23.93,
+          "throughput_imgs_per_s": 41.84,
+          "peak_vram_mb": 1375.0
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 61.665,
+          "median_batch_ms": 61.665,
+          "std_batch_ms": 0.032,
+          "p95_batch_ms": 61.715,
+          "ms_per_image": 15.416,
+          "mean_ms_per_image": 15.416,
+          "throughput_imgs_per_s": 64.87,
+          "peak_vram_mb": 1542.2
+        }
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b_folded": {
+      "label": "Prithvi Exp 1B Attn+FFN Ref-4 (Folded)",
+      "total_params": 306776323,
+      "total_params_m": 306.78,
+      "legacy_script_fwd_gflops": 440.39,
+      "legacy_script_bwd_gflops": 445.99,
+      "uniform_fwd_gflops_2mac": 444.8286,
+      "analytical_encoder_gflops": 434.79,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 12.256,
+          "median_batch_ms": 12.228,
+          "std_batch_ms": 0.102,
+          "p95_batch_ms": 12.494,
+          "ms_per_image": 12.228,
+          "mean_ms_per_image": 12.256,
+          "throughput_imgs_per_s": 81.78,
+          "peak_vram_mb": 1941.4
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 36.099,
+          "median_batch_ms": 36.089,
+          "std_batch_ms": 0.08,
+          "p95_batch_ms": 36.249,
+          "ms_per_image": 9.022,
+          "mean_ms_per_image": 9.025,
+          "throughput_imgs_per_s": 110.84,
+          "peak_vram_mb": 2085.1
+        }
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b_noprop_folded": {
+      "label": "Prithvi Exp 1B Ref-4 NoProp (Folded)",
+      "total_params": 306776323,
+      "total_params_m": 306.78,
+      "legacy_script_fwd_gflops": 440.39,
+      "legacy_script_bwd_gflops": 445.99,
+      "uniform_fwd_gflops_2mac": 444.8286,
+      "analytical_encoder_gflops": 434.79,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 11.452,
+          "median_batch_ms": 11.443,
+          "std_batch_ms": 0.073,
+          "p95_batch_ms": 11.588,
+          "ms_per_image": 11.443,
+          "mean_ms_per_image": 11.452,
+          "throughput_imgs_per_s": 87.39,
+          "peak_vram_mb": 1957.4
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 35.218,
+          "median_batch_ms": 35.222,
+          "std_batch_ms": 0.056,
+          "p95_batch_ms": 35.293,
+          "ms_per_image": 8.806,
+          "mean_ms_per_image": 8.805,
+          "throughput_imgs_per_s": 113.56,
+          "peak_vram_mb": 2101.1
+        }
+      }
+    },
+    "prithvi_fcn_cts_30_folded": {
+      "label": "Prithvi CTS-30% S=103 (Folded)",
+      "total_params": 309207012,
+      "total_params_m": 309.21,
+      "legacy_script_fwd_gflops": 488.4457,
+      "legacy_script_bwd_gflops": 494.0457,
+      "uniform_fwd_gflops_2mac": 495.6204,
+      "analytical_encoder_gflops": 482.8457,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 14.421,
+          "median_batch_ms": 14.406,
+          "std_batch_ms": 0.071,
+          "p95_batch_ms": 14.502,
+          "ms_per_image": 14.406,
+          "mean_ms_per_image": 14.421,
+          "throughput_imgs_per_s": 69.41,
+          "peak_vram_mb": 1970.2
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 35.528,
+          "median_batch_ms": 35.462,
+          "std_batch_ms": 0.194,
+          "p95_batch_ms": 35.876,
+          "ms_per_image": 8.866,
+          "mean_ms_per_image": 8.882,
+          "throughput_imgs_per_s": 112.8,
+          "peak_vram_mb": 2076.1
+        }
+      }
+    },
+    "prithvi_fcn_cts_46_folded": {
+      "label": "Prithvi CTS-46% S=156 (Folded)",
+      "total_params": 309207012,
+      "total_params_m": 309.21,
+      "legacy_script_fwd_gflops": 372.5155,
+      "legacy_script_bwd_gflops": 378.1155,
+      "uniform_fwd_gflops_2mac": 379.6902,
+      "analytical_encoder_gflops": 366.9155,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 12.399,
+          "median_batch_ms": 12.338,
+          "std_batch_ms": 0.2,
+          "p95_batch_ms": 12.73,
+          "ms_per_image": 12.338,
+          "mean_ms_per_image": 12.399,
+          "throughput_imgs_per_s": 81.05,
+          "peak_vram_mb": 1998.5
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 28.853,
+          "median_batch_ms": 28.856,
+          "std_batch_ms": 0.087,
+          "p95_batch_ms": 28.983,
+          "ms_per_image": 7.214,
+          "mean_ms_per_image": 7.213,
+          "throughput_imgs_per_s": 138.62,
+          "peak_vram_mb": 2109.0
+        }
+      }
+    },
+    "prithvi_fcn_cts_56_folded": {
+      "label": "Prithvi CTS-56% S=192 (Folded)",
+      "total_params": 309207012,
+      "total_params_m": 309.21,
+      "legacy_script_fwd_gflops": 296.6051,
+      "legacy_script_bwd_gflops": 302.2051,
+      "uniform_fwd_gflops_2mac": 303.7798,
+      "analytical_encoder_gflops": 291.0051,
+      "latency": {
+        "bs_1": {
+          "batch_size": 1,
+          "mean_batch_ms": 12.124,
+          "median_batch_ms": 12.094,
+          "std_batch_ms": 0.125,
+          "p95_batch_ms": 12.399,
+          "ms_per_image": 12.094,
+          "mean_ms_per_image": 12.124,
+          "throughput_imgs_per_s": 82.68,
+          "peak_vram_mb": 2002.2
+        },
+        "bs_4": {
+          "batch_size": 4,
+          "mean_batch_ms": 25.402,
+          "median_batch_ms": 25.412,
+          "std_batch_ms": 0.085,
+          "p95_batch_ms": 25.525,
+          "ms_per_image": 6.353,
+          "mean_ms_per_image": 6.351,
+          "throughput_imgs_per_s": 157.4,
+          "peak_vram_mb": 2096.5
+        }
+      }
+    }
+  },
+  "vit_stage_breakdown": {
+    "prithvi_fcn_24l_lora_folded": {
+      "bs_1": {
+        "patch_embed": 0.327,
+        "early_attn": 1.632,
+        "early_mlp": 1.766,
+        "late_attn": 3.268,
+        "late_mlp": 3.531,
+        "late_block_total": 7.985,
+        "morans_i": 0,
+        "bipartite_merge": 0,
+        "spatial_adapter": 0,
+        "decoder": 0.146,
+        "e2e_hooked": 12.819,
+        "late_unmerge_residual": 0.0,
+        "late_norm_and_other_ms": 1.186,
+        "total_attn_ms": 4.9,
+        "total_mlp_ms": 5.297
+      },
+      "bs_4": {
+        "patch_embed": 1.022,
+        "early_attn": 5.183,
+        "early_mlp": 7.025,
+        "late_attn": 10.349,
+        "late_mlp": 14.041,
+        "late_block_total": 29.345,
+        "morans_i": 0,
+        "bipartite_merge": 0,
+        "spatial_adapter": 0,
+        "decoder": 0.367,
+        "e2e_hooked": 47.256,
+        "late_unmerge_residual": 0.0,
+        "late_norm_and_other_ms": 4.955,
+        "total_attn_ms": 15.532,
+        "total_mlp_ms": 21.066
+      }
+    },
+    "prithvi_fcn_lora_r8": {
+      "bs_1": {
+        "patch_embed": 0.34,
+        "early_attn": 3.26,
+        "early_mlp": 4.667,
+        "late_attn": 6.534,
+        "late_mlp": 9.326,
+        "late_block_total": 17.06,
+        "morans_i": 0,
+        "bipartite_merge": 0,
+        "spatial_adapter": 0,
+        "decoder": 0.144,
+        "e2e_hooked": 26.447,
+        "late_unmerge_residual": 0.0,
+        "late_norm_and_other_ms": 1.2,
+        "total_attn_ms": 9.794,
+        "total_mlp_ms": 13.993
+      },
+      "bs_4": {
+        "patch_embed": 0.992,
+        "early_attn": 9.773,
+        "early_mlp": 15.322,
+        "late_attn": 19.534,
+        "late_mlp": 30.642,
+        "late_block_total": 55.101,
+        "morans_i": 0,
+        "bipartite_merge": 0,
+        "spatial_adapter": 0,
+        "decoder": 0.344,
+        "e2e_hooked": 85.816,
+        "late_unmerge_residual": 0.0,
+        "late_norm_and_other_ms": 4.925,
+        "total_attn_ms": 29.307,
+        "total_mlp_ms": 45.964
+      }
+    },
+    "prithvi_fcn_sata_topolora": {
+      "bs_1": {
+        "patch_embed": 0.342,
+        "early_attn": 2.09,
+        "early_mlp": 4.676,
+        "late_attn": 4.393,
+        "late_mlp": 5.794,
+        "late_block_total": 22.713,
+        "morans_i": 3.171,
+        "bipartite_merge": 6.259,
+        "spatial_adapter": 0.338,
+        "decoder": 0.273,
+        "e2e_hooked": 31.867,
+        "late_unmerge_residual": 0.813,
+        "late_norm_and_other_ms": 12.526,
+        "total_attn_ms": 6.483,
+        "total_mlp_ms": 10.47
+      },
+      "bs_4": {
+        "patch_embed": 0.988,
+        "early_attn": 5.352,
+        "early_mlp": 15.347,
+        "late_attn": 10.712,
+        "late_mlp": 14.49,
+        "late_block_total": 45.914,
+        "morans_i": 9.362,
+        "bipartite_merge": 4.264,
+        "spatial_adapter": 0.405,
+        "decoder": 0.342,
+        "e2e_hooked": 72.639,
+        "late_unmerge_residual": 1.752,
+        "late_norm_and_other_ms": 20.712,
+        "total_attn_ms": 16.064,
+        "total_mlp_ms": 29.837
+      }
+    },
+    "prithvi_fcn_sata_topolora_folded": {
+      "bs_1": {
+        "patch_embed": 0.357,
+        "early_attn": 2.091,
+        "early_mlp": 1.75,
+        "late_attn": 4.462,
+        "late_mlp": 2.467,
+        "late_block_total": 20.68,
+        "morans_i": 3.412,
+        "bipartite_merge": 7.256,
+        "spatial_adapter": 0.388,
+        "decoder": 0.315,
+        "e2e_hooked": 27.125,
+        "late_unmerge_residual": 0.576,
+        "late_norm_and_other_ms": 13.751,
+        "total_attn_ms": 6.553,
+        "total_mlp_ms": 4.217
+      },
+      "bs_4": {
+        "patch_embed": 1.021,
+        "early_attn": 5.427,
+        "early_mlp": 6.899,
+        "late_attn": 10.901,
+        "late_mlp": 6.031,
+        "late_block_total": 37.912,
+        "morans_i": 9.486,
+        "bipartite_merge": 4.347,
+        "spatial_adapter": 0.412,
+        "decoder": 0.35,
+        "e2e_hooked": 56.338,
+        "late_unmerge_residual": 1.779,
+        "late_norm_and_other_ms": 20.98,
+        "total_attn_ms": 16.328,
+        "total_mlp_ms": 12.93
+      }
+    },
+    "prithvi_fcn_sata_topolora_cached": {
+      "bs_1": {
+        "patch_embed": 0.345,
+        "early_attn": 2.093,
+        "early_mlp": 4.679,
+        "late_attn": 4.273,
+        "late_mlp": 5.316,
+        "late_block_total": 11.914,
+        "morans_i": 0.181,
+        "bipartite_merge": 0.137,
+        "spatial_adapter": 0.351,
+        "decoder": 0.291,
+        "e2e_hooked": 20.955,
+        "late_unmerge_residual": 0.553,
+        "late_norm_and_other_ms": 2.325,
+        "total_attn_ms": 6.366,
+        "total_mlp_ms": 9.995
+      },
+      "bs_4": {
+        "patch_embed": 0.999,
+        "early_attn": 5.395,
+        "early_mlp": 15.403,
+        "late_attn": 10.789,
+        "late_mlp": 14.516,
+        "late_block_total": 33.251,
+        "morans_i": 0.589,
+        "bipartite_merge": 0.268,
+        "spatial_adapter": 0.409,
+        "decoder": 0.346,
+        "e2e_hooked": 60.095,
+        "late_unmerge_residual": 1.76,
+        "late_norm_and_other_ms": 7.946,
+        "total_attn_ms": 16.184,
+        "total_mlp_ms": 29.919
+      }
+    },
+    "prithvi_fcn_sata_topolora_cached_folded": {
+      "bs_1": {
+        "patch_embed": 0.344,
+        "early_attn": 2.094,
+        "early_mlp": 1.755,
+        "late_attn": 4.364,
+        "late_mlp": 1.97,
+        "late_block_total": 8.605,
+        "morans_i": 0.181,
+        "bipartite_merge": 0.137,
+        "spatial_adapter": 0.34,
+        "decoder": 0.283,
+        "e2e_hooked": 14.736,
+        "late_unmerge_residual": 0.39,
+        "late_norm_and_other_ms": 2.271,
+        "total_attn_ms": 6.458,
+        "total_mlp_ms": 3.725
+      },
+      "bs_4": {
+        "patch_embed": 1.039,
+        "early_attn": 5.576,
+        "early_mlp": 7.031,
+        "late_attn": 11.158,
+        "late_mlp": 6.137,
+        "late_block_total": 25.343,
+        "morans_i": 0.6,
+        "bipartite_merge": 0.277,
+        "spatial_adapter": 0.419,
+        "decoder": 0.361,
+        "e2e_hooked": 44.096,
+        "late_unmerge_residual": 1.792,
+        "late_norm_and_other_ms": 8.048,
+        "total_attn_ms": 16.734,
+        "total_mlp_ms": 13.168
+      }
+    },
+    "prithvi_fcn_sata_topolora_refresh4": {
+      "bs_1": {
+        "patch_embed": 0.348,
+        "early_attn": 2.092,
+        "early_mlp": 4.681,
+        "late_attn": 4.34,
+        "late_mlp": 5.459,
+        "late_block_total": 14.153,
+        "morans_i": 0.775,
+        "bipartite_merge": 1.255,
+        "spatial_adapter": 0.357,
+        "decoder": 0.293,
+        "e2e_hooked": 23.293,
+        "late_unmerge_residual": 0.655,
+        "late_norm_and_other_ms": 4.354,
+        "total_attn_ms": 6.432,
+        "total_mlp_ms": 10.14
+      },
+      "bs_4": {
+        "patch_embed": 1.005,
+        "early_attn": 5.417,
+        "early_mlp": 15.418,
+        "late_attn": 10.827,
+        "late_mlp": 14.562,
+        "late_block_total": 35.934,
+        "morans_i": 2.36,
+        "bipartite_merge": 1.079,
+        "spatial_adapter": 0.41,
+        "decoder": 0.348,
+        "e2e_hooked": 62.826,
+        "late_unmerge_residual": 1.761,
+        "late_norm_and_other_ms": 10.545,
+        "total_attn_ms": 16.244,
+        "total_mlp_ms": 29.98
+      }
+    },
+    "prithvi_fcn_sata_topolora_refresh4_folded": {
+      "bs_1": {
+        "patch_embed": 0.346,
+        "early_attn": 2.096,
+        "early_mlp": 1.757,
+        "late_attn": 4.39,
+        "late_mlp": 2.097,
+        "late_block_total": 10.794,
+        "morans_i": 0.763,
+        "bipartite_merge": 1.378,
+        "spatial_adapter": 0.341,
+        "decoder": 0.283,
+        "e2e_hooked": 16.983,
+        "late_unmerge_residual": 0.404,
+        "late_norm_and_other_ms": 4.307,
+        "total_attn_ms": 6.486,
+        "total_mlp_ms": 3.854
+      },
+      "bs_4": {
+        "patch_embed": 1.037,
+        "early_attn": 5.561,
+        "early_mlp": 7.024,
+        "late_attn": 11.138,
+        "late_mlp": 6.139,
+        "late_block_total": 27.937,
+        "morans_i": 2.401,
+        "bipartite_merge": 1.109,
+        "spatial_adapter": 0.418,
+        "decoder": 0.36,
+        "e2e_hooked": 46.647,
+        "late_unmerge_residual": 1.789,
+        "late_norm_and_other_ms": 10.66,
+        "total_attn_ms": 16.699,
+        "total_mlp_ms": 13.163
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b": {
+      "bs_1": {
+        "patch_embed": 0.345,
+        "early_attn": 3.256,
+        "early_mlp": 4.68,
+        "late_attn": 6.726,
+        "late_mlp": 5.702,
+        "late_block_total": 14.468,
+        "morans_i": 0.917,
+        "bipartite_merge": 1.634,
+        "spatial_adapter": 0.374,
+        "decoder": 0.301,
+        "e2e_hooked": 28.544,
+        "late_unmerge_residual": 0.436,
+        "late_norm_and_other_ms": 2.04,
+        "total_attn_ms": 9.982,
+        "total_mlp_ms": 10.382
+      },
+      "bs_4": {
+        "patch_embed": 1.005,
+        "early_attn": 9.821,
+        "early_mlp": 15.37,
+        "late_attn": 10.115,
+        "late_mlp": 14.471,
+        "late_block_total": 26.768,
+        "morans_i": 2.342,
+        "bipartite_merge": 1.095,
+        "spatial_adapter": 0.404,
+        "decoder": 0.342,
+        "e2e_hooked": 61.91,
+        "late_unmerge_residual": 0.58,
+        "late_norm_and_other_ms": 2.182,
+        "total_attn_ms": 19.936,
+        "total_mlp_ms": 29.841
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b_folded": {
+      "bs_1": {
+        "patch_embed": 0.342,
+        "early_attn": 1.607,
+        "early_mlp": 1.755,
+        "late_attn": 3.045,
+        "late_mlp": 2.337,
+        "late_block_total": 7.106,
+        "morans_i": 0.909,
+        "bipartite_merge": 1.59,
+        "spatial_adapter": 0.358,
+        "decoder": 0.285,
+        "e2e_hooked": 16.266,
+        "late_unmerge_residual": 0.121,
+        "late_norm_and_other_ms": 1.724,
+        "total_attn_ms": 4.652,
+        "total_mlp_ms": 4.092
+      },
+      "bs_4": {
+        "patch_embed": 1.034,
+        "early_attn": 5.127,
+        "early_mlp": 7.015,
+        "late_attn": 5.659,
+        "late_mlp": 6.125,
+        "late_block_total": 13.942,
+        "morans_i": 2.395,
+        "bipartite_merge": 1.132,
+        "spatial_adapter": 0.419,
+        "decoder": 0.359,
+        "e2e_hooked": 36.224,
+        "late_unmerge_residual": 0.559,
+        "late_norm_and_other_ms": 2.158,
+        "total_attn_ms": 10.786,
+        "total_mlp_ms": 13.14
+      }
+    },
+    "prithvi_fcn_sata_attn_ffn_exp1b_noprop_folded": {
+      "bs_1": {
+        "patch_embed": 0.342,
+        "early_attn": 1.612,
+        "early_mlp": 1.759,
+        "late_attn": 2.444,
+        "late_mlp": 2.338,
+        "late_block_total": 6.478,
+        "morans_i": 0.905,
+        "bipartite_merge": 1.589,
+        "spatial_adapter": 0.356,
+        "decoder": 0.283,
+        "e2e_hooked": 15.478,
+        "late_unmerge_residual": 0.121,
+        "late_norm_and_other_ms": 1.696,
+        "total_attn_ms": 4.056,
+        "total_mlp_ms": 4.097
+      },
+      "bs_4": {
+        "patch_embed": 1.037,
+        "early_attn": 5.163,
+        "early_mlp": 7.035,
+        "late_attn": 4.725,
+        "late_mlp": 6.147,
+        "late_block_total": 13.03,
+        "morans_i": 2.399,
+        "bipartite_merge": 1.135,
+        "spatial_adapter": 0.419,
+        "decoder": 0.362,
+        "e2e_hooked": 35.358,
+        "late_unmerge_residual": 0.559,
+        "late_norm_and_other_ms": 2.158,
+        "total_attn_ms": 9.888,
+        "total_mlp_ms": 13.182
+      }
+    }
+  },
+  "cts_stage_breakdown": {
+    "prithvi_fcn_cts_30_folded": {
+      "bs_1": {
+        "policy_net_ms": 3.916,
+        "token_share_ms": 0.689,
+        "vit_24l_ms": 8.482,
+        "token_unshare_ms": 1.294,
+        "decoder_ms": 0.128
+      },
+      "bs_4": {
+        "policy_net_ms": 0.972,
+        "token_share_ms": 0.444,
+        "vit_24l_ms": 7.301,
+        "token_unshare_ms": 0.104,
+        "decoder_ms": 0.09
+      }
+    },
+    "prithvi_fcn_cts_46_folded": {
+      "bs_1": {
+        "policy_net_ms": 3.86,
+        "token_share_ms": 0.68,
+        "vit_24l_ms": 6.41,
+        "token_unshare_ms": 1.32,
+        "decoder_ms": 0.129
+      },
+      "bs_4": {
+        "policy_net_ms": 0.958,
+        "token_share_ms": 0.433,
+        "vit_24l_ms": 5.649,
+        "token_unshare_ms": 0.097,
+        "decoder_ms": 0.086
+      }
+    },
+    "prithvi_fcn_cts_56_folded": {
+      "bs_1": {
+        "policy_net_ms": 3.88,
+        "token_share_ms": 0.679,
+        "vit_24l_ms": 6.114,
+        "token_unshare_ms": 1.392,
+        "decoder_ms": 0.129
+      },
+      "bs_4": {
+        "policy_net_ms": 0.959,
+        "token_share_ms": 0.429,
+        "vit_24l_ms": 4.797,
+        "token_unshare_ms": 0.094,
+        "decoder_ms": 0.087
+      }
+    }
+  }
+}

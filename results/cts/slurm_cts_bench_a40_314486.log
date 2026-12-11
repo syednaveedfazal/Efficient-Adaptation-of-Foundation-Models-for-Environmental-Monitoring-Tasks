@@ -1,0 +1,50 @@
+W1206 13:09:17.821000 192304 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Benchmarking on device=cuda (NVIDIA A40), PyTorch=2.14.1+cu126
+[Prithvi-Distill-12L] Randomized initialization
+[Prithvi-FCN] Randomized mode — using randomly initialised weights
+[Prithvi-FCN] Parameters — total: 306,246,658  |  trainable: 306,246,658 (100.00%)
+[Prithvi-FCN] Randomized mode — using randomly initialised weights
+[Prithvi-FCN] Parameters — total: 309,392,386  |  trainable: 5,506,050 (1.78%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (FFN-Only) keep_B=256 ratio=4:1 start_block=8 attn_tokens=1025 ffn_tokens=449] Parameters — total: 308,742,403 | trainable: 4,856,067 (1.57%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (Attn+FFN-Persistent) keep_B=256 ratio=4:1 start_block=8 attn_tokens=449 ffn_tokens=449] Parameters — total: 309,922,051 | trainable: 6,035,715 (1.95%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (Attn+FFN-Persistent) keep_B=256 ratio=4:1 start_block=8 attn_tokens=449 ffn_tokens=449] Parameters — total: 309,922,051 | trainable: 6,035,715 (1.95%)
+[Prithvi-SATA-TopoLoRA] Randomized mode — using randomly initialised weights
+[Prithvi-SATA-TopoLoRA (Attn+FFN-Persistent) keep_B=256 ratio=4:1 start_block=8 attn_tokens=449 ffn_tokens=449] Parameters — total: 309,922,051 | trainable: 6,035,715 (1.95%)
+[Prithvi-CTS] Randomized mode — using randomly initialised weights
+[Prithvi-CTS S=103 M=715 unshare=bilinear] Parameters — total: 312,352,740 | trainable: 5,506,050 (1.76%)
+[Prithvi-CTS] Randomized mode — using randomly initialised weights
+[Prithvi-CTS S=156 M=556 unshare=bilinear] Parameters — total: 312,352,740 | trainable: 5,506,050 (1.76%)
+[Prithvi-CTS] Randomized mode — using randomly initialised weights
+[Prithvi-CTS S=192 M=448 unshare=bilinear] Parameters — total: 312,352,740 | trainable: 5,506,050 (1.76%)
+[ResNet-18 FCN               ] Params= 13.50M | 2*MAC GFLOPs=56.2288 | BS=1: 2.744 ms/img (364.39 img/s)
+[UNet (Baseline)             ] Params= 23.62M | 2*MAC GFLOPs=437.1664 | BS=1: 16.67 ms/img (59.99 img/s)
+[Prithvi-12L Distilled       ] Params=155.09M | 2*MAC GFLOPs=369.2341 | BS=1: 6.617 ms/img (151.12 img/s)
+[Prithvi 24L LoRA (Folded Weights)] Params=306.25M | 2*MAC GFLOPs=730.414 | BS=1: 12.651 ms/img (79.04 img/s)
+[Prithvi LoRA r=8 (Unmerged) ] Params=309.39M | 2*MAC GFLOPs=736.8628 | BS=1: 26.223 ms/img (38.13 img/s)
+[Prithvi 4:1 SATA + TopoLoRA (SDPA)] Params=308.74M | 2*MAC GFLOPs=583.0181 | BS=1: 26.971 ms/img (37.08 img/s)
+[Prithvi 4:1 SATA + TopoLoRA (Folded)] Params=306.78M | 2*MAC GFLOPs=580.4975 | BS=1: 20.433 ms/img (48.94 img/s)
+[Prithvi 4:1 SATA Cached (SDPA)] Params=308.74M | 2*MAC GFLOPs=579.6207 | BS=1: 19.502 ms/img (51.28 img/s)
+[Prithvi 4:1 SATA Cached (Folded)] Params=306.78M | 2*MAC GFLOPs=577.1002 | BS=1: 13.313 ms/img (75.11 img/s)
+[Prithvi 4:1 SATA Refresh-4 (SDPA)] Params=308.74M | 2*MAC GFLOPs=580.3001 | BS=1: 20.435 ms/img (48.94 img/s)
+[Prithvi 4:1 SATA Refresh-4 (Folded)] Params=306.78M | 2*MAC GFLOPs=577.7796 | BS=1: 14.29 ms/img (69.98 img/s)
+[Prithvi Exp 1B Attn+FFN Ref-4 (SDPA)] Params=309.92M | 2*MAC GFLOPs=448.8614 | BS=1: 23.9 ms/img (41.84 img/s)
+[Prithvi Exp 1B Attn+FFN Ref-4 (Folded)] Params=306.78M | 2*MAC GFLOPs=444.8286 | BS=1: 12.228 ms/img (81.78 img/s)
+[Prithvi Exp 1B Ref-4 NoProp (Folded)] Params=306.78M | 2*MAC GFLOPs=444.8286 | BS=1: 11.443 ms/img (87.39 img/s)
+[Prithvi CTS-30% S=103 (Folded)] Params=309.21M | 2*MAC GFLOPs=495.6204 | BS=1: 14.406 ms/img (69.41 img/s)
+[Prithvi CTS-46% S=156 (Folded)] Params=309.21M | 2*MAC GFLOPs=379.6902 | BS=1: 12.338 ms/img (81.05 img/s)
+[Prithvi CTS-56% S=192 (Folded)] Params=309.21M | 2*MAC GFLOPs=303.7798 | BS=1: 12.094 ms/img (82.68 img/s)
+
+Saved latency & FLOP benchmark to results/cts/latency_benchmark_with_cts.json

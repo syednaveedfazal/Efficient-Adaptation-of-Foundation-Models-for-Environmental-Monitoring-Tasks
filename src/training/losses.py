@@ -15,9 +15,10 @@ class DiceLoss(nn.Module):
     Works on raw logits — applies softmax internally.
     """
 
-    def __init__(self, smooth: float = 1.0):
+    def __init__(self, smooth: float = 1.0, ignore_index: int = -100):
         super().__init__()
         self.smooth = smooth
+        self.ignore_index = ignore_index
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         """
@@ -26,8 +27,14 @@ class DiceLoss(nn.Module):
             targets: (B, H, W)    long tensor with class indices
         """
         num_classes = logits.shape[1]
-        probs  = F.softmax(logits, dim=1)
-        onehot = F.one_hot(targets, num_classes).permute(0, 3, 1, 2).float()
+        probs = F.softmax(logits, dim=1)
+        valid = (targets != self.ignore_index)
+        safe_targets = torch.where(valid, targets, torch.zeros_like(targets))
+        onehot = F.one_hot(safe_targets, num_classes).permute(0, 3, 1, 2).float()
+        if not valid.all():
+            v = valid.unsqueeze(1).float()
+            probs = probs * v
+            onehot = onehot * v
         dims   = (0, 2, 3)   # reduce over batch + spatial
         inter  = (probs * onehot).sum(dims)
         card   = (probs + onehot).sum(dims)
@@ -46,15 +53,16 @@ class CombinedLoss(nn.Module):
 
     def __init__(
         self,
-        ce_weight:    float,
-        dice_weight:  float,
+        ce_weight:     float,
+        dice_weight:   float,
         class_weights: torch.Tensor = None,
+        ignore_index:  int = -100,
     ):
         super().__init__()
         self.ce_w   = ce_weight
         self.dice_w = dice_weight
-        self.ce   = nn.CrossEntropyLoss(weight=class_weights)
-        self.dice = DiceLoss()
+        self.ce   = nn.CrossEntropyLoss(weight=class_weights, ignore_index=ignore_index)
+        self.dice = DiceLoss(ignore_index=ignore_index)
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         return self.ce_w * self.ce(logits, targets) + \
@@ -82,9 +90,12 @@ def build_loss(cfg: dict):
         )
 
     # Default: segmentation combined CE + Dice
-    cw = torch.tensor(cfg["class_weights"], dtype=torch.float32)
+    cw_raw = cfg.get("class_weights")
+    cw = torch.tensor(cw_raw, dtype=torch.float32) if cw_raw is not None else None
+    ignore_index = int(cfg.get("ignore_index", -100))
     return CombinedLoss(
-        ce_weight    = cfg["ce_weight"],
-        dice_weight  = cfg["dice_weight"],
+        ce_weight     = cfg["ce_weight"],
+        dice_weight   = cfg["dice_weight"],
         class_weights = cw,
+        ignore_index  = ignore_index,
     )

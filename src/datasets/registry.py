@@ -12,10 +12,12 @@ No changes needed to train.py or any shared code.
 
 from src.datasets.burn_scar import BurnScarDataModule
 from src.datasets.eurosat import EuroSATDataModule
+from src.datasets.sa_crop import SACropDataModule
 
 DATASET_REGISTRY: dict = {
     "burn_scar": BurnScarDataModule,
     "eurosat":   EuroSATDataModule,
+    "sa_crop":   SACropDataModule,
 }
 
 
