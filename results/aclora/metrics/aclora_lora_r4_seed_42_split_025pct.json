@@ -1,0 +1,139 @@
+{
+  "experiment": {
+    "model_name": "aclora_lora_r4",
+    "config": "configs/aclora/lora_r4.yaml",
+    "split_json": "data/splits/seed_42/split_025pct.json",
+    "label_budget": 0.25,
+    "seed": 42,
+    "variant": "uniform",
+    "routing": "score",
+    "score": "combined",
+    "num_bins": 4,
+    "shared_rank": 4,
+    "ref_rank": 4,
+    "shared_ranks": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "expert_ranks": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ],
+    "adapter_params": 1572864,
+    "trainable_params": 3933186,
+    "total_params": 307819522,
+    "pct_trainable_params": 1.2778,
+    "best_checkpoint": "/home/s07akhan/EAFM/results/aclora/checkpoints/aclora_lora_r4_seed_42_split_025pct/epoch=36-val/burn_iou=0.7341.ckpt",
+    "epochs_run": 52
+  },
+  "metrics": {
+    "loss": 0.17111919820308685,
+    "mean_iou": 0.8533220291137695,
+    "burn_iou": 0.7340553998947144,
+    "bg_iou": 0.9725885987281799,
+    "burn_precision": 0.853241503238678,
+    "burn_recall": 0.841972827911377,
+    "burn_dice": 0.8350196480751038,
+    "pixel_accuracy": 0.975544810295105
+  },
+  "detailed": {
+    "by_bin": {
+      "invalid": {
+        "burn_iou": 0.00010060362173038229,
+        "token_share": 0.007568359375,
+        "burn_px_share": 1.2278456503567835e-05,
+        "burn_px_frac_in_bin": 0.00014891862170087977
+      },
+      "bin0": {
+        "burn_iou": 0.6637260352755495,
+        "token_share": 0.42356918797348486,
+        "burn_px_share": 0.25176738936402315,
+        "burn_px_frac_in_bin": 0.05456097142289487
+      },
+      "bin1": {
+        "burn_iou": 0.7044254390999886,
+        "token_share": 0.09752308238636363,
+        "burn_px_share": 0.07273883565600803,
+        "burn_px_frac_in_bin": 0.06846457290244272
+      },
+      "bin2": {
+        "burn_iou": 0.7379515870319643,
+        "token_share": 0.09411991003787878,
+        "burn_px_share": 0.0998378614077093,
+        "burn_px_frac_in_bin": 0.09736900767371483
+      },
+      "bin3": {
+        "burn_iou": 0.8131637650224798,
+        "token_share": 0.3772194602272727,
+        "burn_px_share": 0.5756436351157559,
+        "burn_px_frac_in_bin": 0.1400769237369577
+      }
+    },
+    "by_scar_size": {
+      "small_lt256px": {
+        "n_scars": 33,
+        "mean_scar_recall": 0.07575757575757576,
+        "pixel_recall": 0.13644524236983843
+      },
+      "medium_256_4096px": {
+        "n_scars": 38,
+        "mean_scar_recall": 0.7213428843580778,
+        "pixel_recall": 0.7628599332453287
+      },
+      "large_gt4096px": {
+        "n_scars": 241,
+        "mean_scar_recall": 0.8710751853046712,
+        "pixel_recall": 0.8314502071569287
+      }
+    }
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "max_memory_allocated_mb": 5753.63,
+    "training_duration_seconds": 979.93
+  }
+}

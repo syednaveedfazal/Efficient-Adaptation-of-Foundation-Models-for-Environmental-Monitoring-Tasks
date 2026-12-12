@@ -1,0 +1,39 @@
+# AC-LoRA — control: same gates, bins permuted within each image every forward (no spatial meaning)
+seed: 42
+
+data:
+  raw_dir:     data/raw/hls_burn_scars
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_scenes.json
+  batch_size:  4
+  num_workers: 4
+
+model:
+  name: aclora_gated_combined_r8_shuffled
+  params:
+    weights_path:    models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    stats_path:      data/processed/stats.json
+    allocation_path: results/aclora/allocation/combined_k4.json
+    num_classes:     2
+    variant:         gated
+    routing:         shuffled
+    score:           combined
+    num_bins:        4
+    shared_rank:     8
+    ref_rank:        8         # adapter params == LoRA r=8 (asserted in code)
+    lora_scale:      1.0        # same as the baseline's alpha / r = 8 / 8
+    gate_scale:      10.0       # gates move 10x faster than the adapters (fixed before running)
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:     100
+  patience:       15
+  precision:      16-mixed

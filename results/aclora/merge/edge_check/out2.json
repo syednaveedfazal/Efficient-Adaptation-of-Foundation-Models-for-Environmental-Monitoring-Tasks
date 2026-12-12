@@ -1,0 +1,50 @@
+{
+ "NBR spread inside token / merge 256": {
+  "selected": 25.2,
+  "boundary_touched": 6.8,
+  "pure_burn_touched": 14.9,
+  "background_touched": 27.1
+ },
+ "NBR spread inside token / merge 512": {
+  "selected": 50.4,
+  "boundary_touched": 19.9,
+  "pure_burn_touched": 38.7,
+  "background_touched": 53.1
+ },
+ "NBR gap to neighbours / merge 256": {
+  "selected": 25.2,
+  "boundary_touched": 3.5,
+  "pure_burn_touched": 15.6,
+  "background_touched": 27.2
+ },
+ "NBR gap to neighbours / merge 512": {
+  "selected": 50.4,
+  "boundary_touched": 13.0,
+  "pure_burn_touched": 38.6,
+  "background_touched": 53.5
+ },
+ "NBR spread + gap / merge 256": {
+  "selected": 25.2,
+  "boundary_touched": 3.5,
+  "pure_burn_touched": 14.2,
+  "background_touched": 27.3
+ },
+ "NBR spread + gap / merge 512": {
+  "selected": 50.4,
+  "boundary_touched": 12.7,
+  "pure_burn_touched": 36.9,
+  "background_touched": 53.7
+ },
+ "all-band spread / merge 256": {
+  "selected": 25.2,
+  "boundary_touched": 11.4,
+  "pure_burn_touched": 25.3,
+  "background_touched": 26.0
+ },
+ "all-band spread / merge 512": {
+  "selected": 50.4,
+  "boundary_touched": 32.5,
+  "pure_burn_touched": 54.3,
+  "background_touched": 51.2
+ }
+}

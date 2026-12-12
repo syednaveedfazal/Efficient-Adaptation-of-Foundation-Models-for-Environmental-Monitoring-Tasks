@@ -1,0 +1,259 @@
+{
+  "experiment": {
+    "model_name": "aclora_routed_combined_2112_shuffled",
+    "config": "configs/aclora/routed_combined_2112_shuffled.yaml",
+    "split_json": "data/splits/seed_123/split_025pct.json",
+    "label_budget": 0.25,
+    "seed": 123,
+    "variant": "a_only",
+    "routing": "shuffled",
+    "score": "combined",
+    "num_bins": 4,
+    "shared_rank": 2,
+    "ref_rank": 8,
+    "shared_ranks": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "expert_ranks": [
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        1,
+        1,
+        2
+      ]
+    ],
+    "adapter_params": 3145728,
+    "trainable_params": 5506050,
+    "total_params": 309392386,
+    "pct_trainable_params": 1.7796,
+    "best_checkpoint": "/home/s07akhan/EAFM/results/aclora/checkpoints/aclora_routed_combined_2112_shuffled_seed_123_split_025pct/epoch=64-val/burn_iou=0.7465.ckpt",
+    "epochs_run": 80
+  },
+  "metrics": {
+    "loss": 0.18480131030082703,
+    "mean_iou": 0.8605883717536926,
+    "burn_iou": 0.7465182542800903,
+    "bg_iou": 0.9746583700180054,
+    "burn_precision": 0.8561371564865112,
+    "burn_recall": 0.8521052002906799,
+    "burn_dice": 0.8433326482772827,
+    "pixel_accuracy": 0.9774129390716553
+  },
+  "detailed": {
+    "by_bin": {
+      "invalid": {
+        "burn_iou": 0.01951219512195122,
+        "token_share": 0.007568359375,
+        "burn_px_share": 1.2278456503567835e-05,
+        "burn_px_frac_in_bin": 0.00014891862170087977
+      },
+      "bin0": {
+        "burn_iou": 0.6828936222373498,
+        "token_share": 0.42356918797348486,
+        "burn_px_share": 0.25176738936402315,
+        "burn_px_frac_in_bin": 0.05456097142289487
+      },
+      "bin1": {
+        "burn_iou": 0.7155504063648104,
+        "token_share": 0.09752308238636363,
+        "burn_px_share": 0.07273883565600803,
+        "burn_px_frac_in_bin": 0.06846457290244272
+      },
+      "bin2": {
+        "burn_iou": 0.7502173114636937,
+        "token_share": 0.09411991003787878,
+        "burn_px_share": 0.0998378614077093,
+        "burn_px_frac_in_bin": 0.09736900767371483
+      },
+      "bin3": {
+        "burn_iou": 0.8310806448472376,
+        "token_share": 0.3772194602272727,
+        "burn_px_share": 0.5756436351157559,
+        "burn_px_frac_in_bin": 0.1400769237369577
+      }
+    },
+    "by_scar_size": {
+      "small_lt256px": {
+        "n_scars": 33,
+        "mean_scar_recall": 0.12121212121212122,
+        "pixel_recall": 0.13913824057450627
+      },
+      "medium_256_4096px": {
+        "n_scars": 38,
+        "mean_scar_recall": 0.7320613252536642,
+        "pixel_recall": 0.7725618983225474
+      },
+      "large_gt4096px": {
+        "n_scars": 241,
+        "mean_scar_recall": 0.8781718082346119,
+        "pixel_recall": 0.8501551300121647
+      }
+    }
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "max_memory_allocated_mb": 5789.7,
+    "training_duration_seconds": 1489.6
+  }
+}
