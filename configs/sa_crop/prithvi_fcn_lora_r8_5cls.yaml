@@ -1,0 +1,45 @@
+seed: 42
+run_tag: sa_crop5_prithvi_fcn_lora_r8
+use_wandb: false
+wandb_project: sa-crop
+
+distill: false
+
+data:
+  name:        sa_crop
+  raw_dir:     data/raw/m-SA-crop-type
+  stats_path:  data/processed/sa_crop_stats.json
+  val_json:    data/splits/sa_crop/val_scenes.json
+  test_json:   data/splits/sa_crop/test_scenes.json
+  # 5-class remap: 0 (bg) + top-4 train crops (7->1, 6->2, 1->3, 2->4); rarer crops (3,4,5,8,9) -> 0
+  class_remap: [0, 3, 4, 0, 0, 0, 2, 1, 0, 0]
+  batch_size:  8
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_lora_r8
+  params:
+    weights_path: models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    num_classes:  5
+    adaptation:   lora
+    lora_rank:    8
+    lora_alpha:   8
+    img_size:     256
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: null
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:      100
+  patience:        15
+  monitor_metric:  val/mean_iou_pooled
+  monitor_mode:    max
+  checkpoint_dir:  results/checkpoints/
+  precision:       16-mixed
+  slim_checkpoint: true

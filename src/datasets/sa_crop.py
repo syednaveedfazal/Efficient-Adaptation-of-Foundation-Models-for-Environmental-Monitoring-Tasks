@@ -39,10 +39,12 @@ class SACropDataset(Dataset):
         scene_ids: list[str],
         stats_path: str = "data/processed/sa_crop_stats.json",
         target_size: int | None = None,
+        class_remap: list[int] | None = None,
         split_label: str = "training",
     ):
         self.chips_dir = Path(raw_dir) / "chips"
         self.target_size = int(target_size) if target_size is not None else None
+        self._remap_lut = np.array(class_remap, dtype=np.int64) if class_remap is not None else None
 
         with open(stats_path) as f:
             stats = json.load(f)
@@ -67,6 +69,9 @@ class SACropDataset(Dataset):
         with np.load(self.samples[idx]) as d:
             img = d["image"].astype(np.float32)  # (6, 256, 256)
             mask = d["mask"].astype(np.int64)    # (256, 256) in 0..9
+
+        if self._remap_lut is not None:
+            mask = self._remap_lut[mask]
 
         img = (img - self.mean[:, None, None]) / self.std[:, None, None]
         img_t = torch.from_numpy(img)
@@ -102,6 +107,7 @@ class SACropDataModule(pl.LightningDataModule):
         val_json: str = "data/splits/sa_crop/val_scenes.json",
         train_full_json: str = "data/splits/sa_crop/seed_42/split_100pct.json",
         target_size: int | None = None,
+        class_remap: list[int] | None = None,
         batch_size: int = 8,
         num_workers: int = 4,
     ):
@@ -112,6 +118,7 @@ class SACropDataModule(pl.LightningDataModule):
         self.val_json = val_json
         self.train_full_json = train_full_json
         self.target_size = target_size
+        self.class_remap = class_remap
         self.batch_size = batch_size
         self.num_workers = num_workers
 
@@ -134,6 +141,7 @@ class SACropDataModule(pl.LightningDataModule):
             scene_ids=train_ids,
             stats_path=self.stats_path,
             target_size=self.target_size,
+            class_remap=self.class_remap,
             split_label="training",
         )
         self.val_ds = SACropDataset(
@@ -141,6 +149,7 @@ class SACropDataModule(pl.LightningDataModule):
             scene_ids=val_ids,
             stats_path=self.stats_path,
             target_size=self.target_size,
+            class_remap=self.class_remap,
             split_label=vd.get("split", "validation"),
         )
 

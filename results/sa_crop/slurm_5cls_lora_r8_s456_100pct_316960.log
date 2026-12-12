@@ -1,0 +1,106 @@
+W1211 16:54:23.382000 2595861 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+[rank: 0] Seed set to 456
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/lightning_fabric/plugins/environments/slurm.py:204: The `srun` command is available on your system but is not used. HINT: If your intention is to run Lightning on SLURM, prepend your python command with `srun` like so: srun python scripts/train.py --config configs/sa_crop/prithvi_fc ...
+Using 16bit Automatic Mixed Precision (AMP)
+GPU available: True (cuda), used: True
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+You are using a CUDA device ('NVIDIA A40') that has Tensor Cores. To properly utilize them, you should set `torch.set_float32_matmul_precision('medium' | 'high')` which will trade-off precision for performance. For more details, read https://pytorch.org/docs/stable/generated/torch.set_float32_matmul_precision.html#torch.set_float32_matmul_precision
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/model_summary/model_summary.py:242: Precision 16-mixed is not supported by the model summary.  Estimated model size in MB will not be accurate. Using 32 bits instead.
+[Prithvi-FCN] Loaded models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+               Missing keys  : 2
+               Unexpected keys: 0
+[Prithvi-FCN] Parameters — total: 309,393,157  |  trainable: 5,506,821 (1.78%)
+
+============================================================
+  Model:  prithvi_fcn_lora_r8
+  Run:    sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct
+  Split:  data/splits/sa_crop/seed_456/split_100pct.json
+============================================================
+
+[SACropDataModule] Train split: data/splits/sa_crop/seed_456/split_100pct.json | 3000 scenes | 100% | seed=456
+[sa_crop/training] 3000 chips loaded (requested 3000)
+[sa_crop/validation] 1000 chips loaded (requested 1000)
+┏━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name      ┃ Type                ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model     │ PrithviFCNSegmentor │  309 M │ train │     0 │
+│ 1 │ criterion │ CombinedLoss        │      0 │ train │     0 │
+└───┴───────────┴─────────────────────┴────────┴───────┴───────┘
+Trainable params: 5.5 M                                                         
+Non-trainable params: 303 M                                                     
+Total params: 309 M                                                             
+Total estimated model params size (MB): 1,237.573                               
+Modules in train mode: 1505                                                     
+Modules in eval mode: 0                                                         
+Total FLOPs: 0                                                                  
+/home/s07akhan/.conda/envs/p29/lib/python3.15/site-packages/pytorch_lightning/utilities/_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+W1211 16:54:35.703000 2595899 /home/s07akhan/.conda/envs/stml/lib/python3.15/site-packages/torch/utils/flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+Epoch 18/99 ━━━━━━━━━━━━━━━━ 375/375 0:00:45 •        8.39it/s v_num: 0.000     
+                                     0:00:00                   train/loss_step: 
+                                                               0.217 val/loss:  
+                                                               0.828            
+                                                               val/mean_iou:    
+                                                               0.305            
+                                                               val/burn_iou:    
+                                                               0.322            
+                                                               train/loss_epoch:
+                                                               0.165            
+                                                               train/mean_iou:  
+                                                               0.800            
+                                                               train/burn_iou:  
+                                                               0.840            
+Restoring states from the checkpoint path at /home/s07akhan/EAFM/results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct/epoch=03-val/mean_iou_pooled=0.4291.ckpt
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+Loaded model weights from the checkpoint at /home/s07akhan/EAFM/results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct/epoch=03-val/mean_iou_pooled=0.4291.ckpt
+
+Done. Checkpoints saved in: results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct
+
+Running final validation on best checkpoint: /home/s07akhan/EAFM/results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct/epoch=03-val/mean_iou_pooled=0.4291.ckpt
+[SACropDataModule] Train split: data/splits/sa_crop/seed_456/split_100pct.json | 3000 scenes | 100% | seed=456
+[sa_crop/training] 3000 chips loaded (requested 3000)
+[sa_crop/validation] 1000 chips loaded (requested 1000)
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      Validate metric      ┃       DataLoader 0        ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│        val/bg_iou         │    0.8288679122924805     │
+│     val/bg_iou_pooled     │    0.8490626215934753     │
+│       val/burn_dice       │    0.39453262090682983    │
+│       val/burn_iou        │    0.3049980401992798     │
+│    val/burn_iou_pooled    │    0.5246005654335022     │
+│    val/burn_precision     │    0.4560534358024597     │
+│      val/burn_recall      │    0.4090065360069275     │
+│         val/loss          │     0.60577791929245      │
+│       val/mean_iou        │    0.3036135733127594     │
+│    val/mean_iou_pooled    │    0.4290522634983063     │
+│    val/pixel_accuracy     │    0.8193286657333374     │
+└───────────────────────────┴───────────────────────────┘
+Validation ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 125/125 0:00:07 • 0:00:00 17.36it/s 
+Restoring states from the checkpoint path at /home/s07akhan/EAFM/results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct/epoch=03-val/mean_iou_pooled=0.4291.ckpt
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+Loaded model weights from the checkpoint at /home/s07akhan/EAFM/results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct/epoch=03-val/mean_iou_pooled=0.4291.ckpt
+
+Running held-out test on data/splits/sa_crop/test_scenes.json
+[SACropDataModule] Train split: data/splits/sa_crop/seed_456/split_100pct.json | 3000 scenes | 100% | seed=456
+[sa_crop/training] 3000 chips loaded (requested 3000)
+[sa_crop/test] 1000 chips loaded (requested 1000)
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      Validate metric      ┃       DataLoader 0        ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│        val/bg_iou         │    0.7909109592437744     │
+│     val/bg_iou_pooled     │     0.81747967004776      │
+│       val/burn_dice       │    0.44538092613220215    │
+│       val/burn_iou        │    0.3471468389034271     │
+│    val/burn_iou_pooled    │    0.5307371616363525     │
+│    val/burn_precision     │    0.5133053660392761     │
+│      val/burn_recall      │    0.45139992237091064    │
+│         val/loss          │    0.6751013398170471     │
+│       val/mean_iou        │    0.30089113116264343    │
+│    val/mean_iou_pooled    │    0.4086371660232544     │
+│    val/pixel_accuracy     │    0.7823771834373474     │
+└───────────────────────────┴───────────────────────────┘
+Validation ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 125/125 0:00:07 • 0:00:00 17.85it/s 
+
+[Metrics] Successfully exported final metrics to: results/metrics/sa_crop5_prithvi_fcn_lora_r8_seed_456_split_100pct.json
+
