@@ -184,16 +184,18 @@ class PrithviDistilledSegmentor(nn.Module):
         lora_alpha: int = 8,
         unfreeze_norm: bool = False,
         block_indices: Optional[List[int]] = None,
+        img_size: int = 512,
         **kwargs,
     ):
         super().__init__()
         self.student_depth = int(student_depth)
+        self.img_size = int(img_size)
         self.block_indices = list(block_indices) if block_indices is not None else None
         self.adaptation = adaptation
 
         prithvi_mod = _load_prithvi_mae_module()
         full_model = prithvi_mod.PrithviMAE(
-            img_size=512,
+            img_size=self.img_size,
             num_frames=1,
             patch_size=(1, 16, 16),
             in_chans=6,
@@ -228,13 +230,14 @@ class PrithviDistilledSegmentor(nn.Module):
                 if isinstance(mod, nn.LayerNorm):
                     for prm in mod.parameters():
                         prm.requires_grad = True
-        self.decoder = PrithviFCNDecoder(in_channels=self.EMBED_DIM, num_classes=num_classes)
+        self.decoder = PrithviFCNDecoder(in_channels=self.EMBED_DIM, num_classes=num_classes,
+                                         output_size=self.img_size)
         self.last_spatial_features: Optional[torch.Tensor] = None
         self.last_block_features: Optional[List[torch.Tensor]] = None
 
     def get_token_counts(self) -> Tuple[List[int], List[int]]:
         """Return per-block (attention, mlp) token counts for analytical GFLOP calculation."""
-        counts = [1025] * self.student_depth
+        counts = [(self.img_size // 16) ** 2 + 1] * self.student_depth
         return counts, counts
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

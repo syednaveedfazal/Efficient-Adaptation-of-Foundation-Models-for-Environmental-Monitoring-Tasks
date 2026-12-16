@@ -77,6 +77,8 @@ def main():
         seed = args.seed
 
     cfg["seed"] = seed
+    # Split stem (e.g. split_010pct) lets teacher_ckpt patterns pick the teacher of the same budget.
+    cfg["split_tag"] = Path(args.split_json).stem if args.split_json else "split_100pct"
     pl.seed_everything(seed, workers=True)
 
     # Derive a readable run name for checkpoints and W&B
@@ -237,7 +239,9 @@ def main():
         try:
             from src.utils.flops import get_model_training_gflops
             adaptation_strategy = cfg["model"]["params"].get("adaptation", "full_ft")
-            fwd_gflops, bwd_gflops = get_model_training_gflops(model.model, adaptation_strategy)
+            img = int(cfg["model"]["params"].get("img_size", 512))
+            fwd_gflops, bwd_gflops = get_model_training_gflops(
+                model.model, adaptation_strategy, input_size=(1, 6, img, img))
         except Exception as e:
             print(f"[WARN] Failed to compute training GFLOPs: {e}")
             fwd_gflops, bwd_gflops = 0.0, 0.0

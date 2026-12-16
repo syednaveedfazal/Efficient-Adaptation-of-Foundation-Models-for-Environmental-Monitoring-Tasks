@@ -1,0 +1,63 @@
+{
+  "experiment": {
+    "model_name": "prithvi_fcn_distill_12l_lora_r32",
+    "run_name": "sa5_c_first12_nokd_seed_123_split_025pct",
+    "config": "configs/sa_crop/ladder/c_first12_nokd.yaml",
+    "split_json": "data/splits/sa_crop/seed_123/split_025pct.json",
+    "label_budget": 0.25,
+    "seed": 123,
+    "trainable_params": 8703749,
+    "total_params": 161384197,
+    "pct_trainable_params": 5.3932,
+    "fwd_gflops": 86.4578,
+    "bwd_gflops": 92.0578,
+    "total_gflops": 178.5156,
+    "val_json": "data/splits/sa_crop/val_scenes.json",
+    "best_ckpt": "/home/s07akhan/EAFM/results/checkpoints/sa_crop_ladder/sa5_c_first12_nokd_seed_123_split_025pct/epoch=14-val/mean_iou_pooled=0.3953.ckpt",
+    "test_json": "data/splits/sa_crop/test_scenes.json"
+  },
+  "metrics": {
+    "loss": 0.697849690914154,
+    "mean_iou": 0.2942875027656555,
+    "burn_iou": 0.2913420498371124,
+    "bg_iou": 0.8134904503822327,
+    "burn_precision": 0.4505613446235657,
+    "burn_recall": 0.39930087327957153,
+    "burn_dice": 0.38814470171928406,
+    "pixel_accuracy": 0.7992989420890808,
+    "burn_iou_pooled": 0.4827311038970947,
+    "bg_iou_pooled": 0.835050106048584,
+    "mean_iou_pooled": 0.3953496813774109,
+    "iou_pooled_c0": 0.835050106048584,
+    "iou_pooled_c1": 0.4827311038970947,
+    "iou_pooled_c2": 0.1578715741634369,
+    "iou_pooled_c3": 0.2837216556072235,
+    "iou_pooled_c4": 0.21737387776374817,
+    "fg_miou_pooled": 0.2854245603084564
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA A40",
+    "max_memory_allocated_mb": 2228.1,
+    "max_memory_reserved_mb": 2414.0,
+    "training_duration_seconds": 587.61
+  },
+  "test_metrics": {
+    "loss": 0.780917763710022,
+    "mean_iou": 0.29330354928970337,
+    "burn_iou": 0.3336690664291382,
+    "bg_iou": 0.7810611724853516,
+    "burn_precision": 0.4813365340232849,
+    "burn_recall": 0.44843536615371704,
+    "burn_dice": 0.4350180923938751,
+    "pixel_accuracy": 0.7673054337501526,
+    "burn_iou_pooled": 0.5048820972442627,
+    "bg_iou_pooled": 0.8081936240196228,
+    "mean_iou_pooled": 0.381077378988266,
+    "iou_pooled_c0": 0.8081936240196228,
+    "iou_pooled_c1": 0.5048820972442627,
+    "iou_pooled_c2": 0.14687293767929077,
+    "iou_pooled_c3": 0.26980045437812805,
+    "iou_pooled_c4": 0.17563770711421967,
+    "fg_miou_pooled": 0.2742983102798462
+  }
+}

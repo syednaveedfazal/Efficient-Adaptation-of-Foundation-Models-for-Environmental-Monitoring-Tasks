@@ -296,10 +296,10 @@ def build_benchmark_models():
     ]
 
 
-def measure_uniform_fwd_gflops(model: torch.nn.Module, device: torch.device) -> dict:
+def measure_uniform_fwd_gflops(model: torch.nn.Module, device: torch.device, img_size: int = 512) -> dict:
     """Measure uniform 2*MAC forward GFLOPs with FlopCounterMode + analytical fallback."""
     model.eval()
-    x = torch.randn(1, 6, 512, 512, device=device, dtype=torch.float32)
+    x = torch.randn(1, 6, img_size, img_size, device=device, dtype=torch.float32)
 
     uniform_fwd_gflops = None
     if HAS_FLOP_COUNTER:
@@ -325,10 +325,11 @@ def benchmark_e2e_latency(
     device: torch.device,
     warmup: int = 20,
     iters: int = 100,
+    img_size: int = 512,
 ) -> dict:
     """Measure unhooked FP16 AMP wall-clock latency via CUDA events."""
     model.eval()
-    x = torch.randn(batch_size, 6, 512, 512, device=device, dtype=torch.float32)
+    x = torch.randn(batch_size, 6, img_size, img_size, device=device, dtype=torch.float32)
 
     if device.type != "cuda":
         with torch.no_grad():

@@ -31,22 +31,27 @@ def main():
     ap.add_argument("--warmup", type=int, default=30)
     ap.add_argument("--iters", type=int, default=200)
     ap.add_argument("--repeats", type=int, default=3, help="independent timing repeats per setting")
+    ap.add_argument("--img_size", type=int, default=512, help="512 for HLS, 256 for SA-crop")
+    ap.add_argument("--num_classes", type=int, default=2)
     args = ap.parse_args()
 
     device = torch.device("cuda")
     models = {
         "prithvi_12l_folded": lambda: PrithviDistilledSegmentor(
-            weights_path="", student_depth=12, num_classes=2, adaptation="full_ft", randomized=True),
+            weights_path="", student_depth=12, num_classes=args.num_classes, adaptation="full_ft",
+            randomized=True, img_size=args.img_size),
         "prithvi_24l_folded": lambda: PrithviFCNSegmentor(
-            weights_path="", num_classes=2, adaptation="full_ft", randomized=True),
+            weights_path="", num_classes=args.num_classes, adaptation="full_ft", randomized=True,
+            img_size=args.img_size),
     }
-    out = {"gpu": torch.cuda.get_device_name(0), "torch": torch.__version__, "models": {}}
+    out = {"gpu": torch.cuda.get_device_name(0), "torch": torch.__version__, "img_size": args.img_size,
+           "num_classes": args.num_classes, "models": {}}
     for name, make in models.items():
         model = make().to(device).eval()
         rec = {"params": sum(p.numel() for p in model.parameters())}
-        rec.update(measure_uniform_fwd_gflops(model, device))
+        rec.update(measure_uniform_fwd_gflops(model, device, args.img_size))
         for bs in args.batch_sizes:
-            runs = [benchmark_e2e_latency(model, bs, device, args.warmup, args.iters) for _ in range(args.repeats)]
+            runs = [benchmark_e2e_latency(model, bs, device, args.warmup, args.iters, args.img_size) for _ in range(args.repeats)]
             rec[f"bs{bs}"] = {
                 "runs": runs,
                 "ms_per_image_median_of_repeats": sorted(r["ms_per_image"] for r in runs)[len(runs) // 2],

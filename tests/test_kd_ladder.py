@@ -37,6 +37,7 @@ class _Holder:
     """Bare object exposing just what the pooled-IoU helpers touch."""
     cfg = {"model": {"params": {"num_classes": 2}}}
     device = torch.device("cpu")
+    ignore_index = -100
     on_validation_epoch_start = SegmentationModule.on_validation_epoch_start
     _accumulate_pooled = SegmentationModule._accumulate_pooled
 
@@ -81,3 +82,37 @@ def test_multistage_feature_loss_zero_when_matched_and_scale_invariant():
     assert multistage_feature_loss(s_blocks, t_blocks, pairs).item() < 1e-6
     s_blocks[5] = torch.randn(2, 5, 8)
     assert multistage_feature_loss(s_blocks, t_blocks, pairs).item() > 0.1
+
+
+# ── m-SA-crop-type (256×256, 5 classes) support ─────────────────────────────
+
+def test_student_runs_at_256_with_5_classes():
+    from src.models.distill_models import PrithviDistilledSegmentor
+    m = PrithviDistilledSegmentor(weights_path="", student_depth=2, num_classes=5, adaptation="lora",
+                                  lora_rank=4, lora_alpha=4, randomized=True, img_size=256).train()
+    out = m(torch.randn(1, 6, 256, 256))
+    assert out.shape == (1, 5, 256, 256)
+    assert m.last_spatial_features.shape == (1, 1024, 16, 16)
+    assert m.get_token_counts()[0] == [257, 257]
+
+
+SA_TEACHER = "results/checkpoints/sa_crop5_prithvi_fcn_lora_r8_seed_{seed}_{split}/*/*.ckpt"
+
+
+@pytest.mark.skipif(
+    not __import__("glob").glob(SA_TEACHER.format(seed=42, split="split_010pct")),
+    reason="SA-crop 5-class baseline checkpoint not present",
+)
+def test_teacher_from_real_slim_sacrop_checkpoint():
+    cfg = {
+        "seed": 42, "split_tag": "split_010pct", "distill_weight": 1.0,
+        "teacher_ckpt": SA_TEACHER,
+        "teacher_weights_path": "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt",
+        "teacher_lora_rank": 8, "teacher_lora_alpha": 8,
+        "model": {"params": {"num_classes": 5, "img_size": 256}},
+    }
+    t = build_teacher(cfg)
+    assert not any(p.requires_grad for p in t.parameters())
+    with torch.no_grad():
+        out = t(torch.randn(1, 6, 256, 256))
+    assert out.shape == (1, 5, 256, 256)

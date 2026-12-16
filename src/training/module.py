@@ -25,7 +25,8 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
         # Per-seed teacher, e.g. "results/checkpoints/kd_teacher_lora_r8_seed_{seed}_split_010pct/*.ckpt".
         # Exactly one checkpoint must match so the teacher is never chosen silently.
         import glob
-        pattern = ckpt_path.format(seed=cfg.get("seed", 42))
+        # {split} = label-budget split stem (e.g. split_010pct), set by scripts/train.py.
+        pattern = ckpt_path.format(seed=cfg.get("seed", 42), split=cfg.get("split_tag", "split_100pct"))
         matches = sorted(glob.glob(pattern))
         if len(matches) != 1:
             raise FileNotFoundError(f"teacher_ckpt pattern {pattern!r} matched {len(matches)} files: {matches}")
@@ -35,6 +36,7 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
     if weights_path is None:
         weights_path = params.get("weights_path", "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt")
 
+    img_size = int(cfg.get("teacher_img_size", params.get("img_size", 512)))
     if ckpt_path:
         lora_rank = int(cfg.get("teacher_lora_rank", params.get("lora_rank", 8)))
         lora_alpha = int(cfg.get("teacher_lora_alpha", params.get("lora_alpha", 8)))
@@ -45,10 +47,21 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
             lora_rank=lora_rank,
             lora_alpha=lora_alpha,
             randomized=not bool(weights_path),
+            img_size=img_size,
         )
-        sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)["state_dict"]
-        sd = {k[len("model."):]: v for k, v in sd.items() if k.startswith("model.")}
-        teacher.load_state_dict(sd, strict=True)
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        sd = {k[len("model."):]: v for k, v in ckpt["state_dict"].items() if k.startswith("model.")}
+        if ckpt.get("slim_checkpoint"):
+            # Slim checkpoints hold only trainable weights + buffers; frozen weights come from
+            # weights_path. Anything else missing (or any unexpected key) is an error.
+            trainable = {n for n, p_ in teacher.named_parameters() if p_.requires_grad}
+            missing, unexpected = teacher.load_state_dict(sd, strict=False)
+            bad = [m for m in missing if m in trainable]
+            if bad or unexpected:
+                raise RuntimeError(f"teacher slim checkpoint mismatch: missing trainable={bad[:5]} "
+                                   f"unexpected={list(unexpected)[:5]}")
+        else:
+            teacher.load_state_dict(sd, strict=True)
     else:
         if float(cfg.get("distill_weight", 1.0)) > 0:
             raise ValueError(
@@ -60,6 +73,7 @@ def build_teacher(cfg: dict) -> torch.nn.Module:
             num_classes=params["num_classes"],
             adaptation="linear_probe",
             randomized=not bool(weights_path),
+            img_size=img_size,
         )
 
     for prm in teacher.parameters():
@@ -215,6 +229,11 @@ class SegmentationModule(pl.LightningModule):
         self.log("val/burn_iou_pooled", iou[1].float())
         self.log("val/bg_iou_pooled", iou[0].float())
         self.log("val/mean_iou_pooled", iou.mean().float())
+        for c in range(iou.shape[0]):
+            self.log(f"val/iou_pooled_c{c}", iou[c].float())
+        if iou.shape[0] > 2:
+            # Foreground-only mean (classes 1..C-1), e.g. crop-only mIoU on m-SA-crop-type.
+            self.log("val/fg_miou_pooled", iou[1:].mean().float())
         self._pool = None
 
     def train(self, mode: bool = True):
