@@ -24,7 +24,7 @@ OUT = ROOT / "results/exp1_sata"
 RAMP = LinearSegmentedColormap.from_list("blues", ["#f4f9ff", "#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
 CLASSES = {
     "burn": (["Not burned", "Burned"], [GREY_LIGHT, "#f47230"]),
-    "sacrop": (["Background + rare crops", "Crop class 1", "Crop class 2", "Crop class 3", "Crop class 4"],
+    "sacrop": (["Background + rare crops", "Wheat", "Small grain grazing", "Lucerne / medics", "Planted pastures"],
                [GREY_LIGHT, "#257de0", "#f47230", "#00b894", "#6a4ce2"]),
 }
 

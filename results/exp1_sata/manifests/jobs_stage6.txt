@@ -1,0 +1,5 @@
+321583 sweep burn trained (12 checkpoints x 6 keep ratios)
+321584 sweep burn posthoc (12 checkpoints x 6 keep ratios)
+321585 sweep sacrop trained (12 checkpoints x 6 keep ratios)
+321586 sweep sacrop posthoc (12 checkpoints x 6 keep ratios)
+321587 timings

@@ -15,3 +15,22 @@ nearly equal scores, so test 7 (folded LoRA) replays the routing, and the evalua
 **Phase 4.** Moran's I at block 8, keep ratio 0.4375: border tokens are merged less often than by chance (burn 43% vs 71%, SA-crop 62% vs 72%, token mode).
 Uniform background near the image mean scores high and is merged (90% of the closest tenth), so it is not wrongly kept; `geary` maps are not needed.
 Centring the features, as the plan describes it, would be worse: 56% of burn border tokens merged instead of 43%. Token-mode groups are contiguous in only 28% of cases.
+
+**Stage 5a (10%, seed 42, validation).** 7 new runs, 1.0 GPU-h (estimate 1.3). Validation score against unmerged 24L, burn scars / SA-crop:
+A +0.78 / −0.60 pt, B −1.01 / −0.91, C −0.31 / −1.38, D −0.97 / −1.58. Only **A** (Exp 1B: token mode, blocks 8, 12, 16, 20) is within 1.0 pt on both → chosen.
+It is a close call on one seed: B misses the limit on burn scars by 0.011 pt and would be 7% faster. A also has the best mean validation score.
+**Stage 5b submitted:** 17 runs (the burn-scar main runs are the reused Exp 1B checkpoints). From here on nothing is committed, at the user's request.
+
+**Label budgets extended (on request).** 1% and 25% labels join the plan's 10% and 100% for the main comparison, 24L against SATA-Merge A. 18 more checkpoints
+are reused (burn scars: both models; SA-crop: 24L) and 6 SA-crop runs are trained. Estimate 1.5 GPU-h. The random control and the no-adapter ablation stay at 10%.
+
+**Stage 5b and the added label budgets are done.** 17 + 6 runs, none failed; 3.8 GPU-h (estimate 4.3) and 1.3 GPU-h (estimate 1.5). `kpis.csv` has 66 rows.
+Test, SATA-Merge minus 24L at 1 / 10 / 25 / 100% labels: burn scars +6.1 / −1.0 / −1.1 / +1.2 pp, SA-crop −0.1 / −0.7 / −0.5 / −0.5 pp. The +6.1 comes from one seed (+17.2; the others +0.5 and +0.6).
+At 10% labels neither the Moran's I rule (against random: −0.1 pp on both datasets) nor the adapter (−0.2 and −0.1 pp) makes a detectable difference.
+Reproduction of the added checkpoints: 16 of 18 within ±0.003; two merged 1% burn models miss by 0.0003 and 0.0006 (`SETUP.md` §3). Fixed: the no-adapter rows had lost the end of their label.
+**Stage 6 started:** 4 evaluation jobs, then the timing job.
+
+**Stage 6 done.** 288 evaluations and all timings, 1.33 GPU-h (estimate 1.3). The sweep at keep 0.4375 equals `kpis.csv`, and post-hoc at 100% equals the unmerged model.
+Added to a plain 24L model, Moran's I beats random at keep 0.4375 by 1.1 / 1.4 pp (burn 10% / 100%) and 0.8 pp (SA-crop 100%), 3/3 seeds each; not on SA-crop at 10%.
+After training with merging there is no difference. Batch-1 times moved by up to 8% between two timing sessions.
+**Report:** `REPORT.md`, graphs in `KPI_GRAPHS.md`. Total 7.7 GPU-h. Nothing committed since phase 4, at the user's request.

@@ -101,7 +101,7 @@ Run the bench with nothing else of yours on the node: single-image timings depen
 | Blocks | 0–7 see all tokens; SATA-Merge starts at block 8 and refreshes at 12, 16 and 20 |
 | Training | AdamW, lr 2e-4, weight decay 1e-2, at most 100 epochs, patience 30, `16-mixed`; batch 4 (burn) or 8 (SA-crop); CE + Dice, 0.5 each; burn class weights [1, 8] |
 | Selection | best validation score: `val/burn_iou_pooled`, or `val/mean_iou_pooled` for SA-crop. The test set is only reported |
-| Seeds and labels | 42, 123, 456; 10% and 100%; compare runs with the same seed |
+| Seeds and labels | 42, 123, 456; 1%, 10%, 25% and 100%; compare runs with the same seed |
 | SA-crop | always 5 classes: `class_remap: [0,3,4,0,0,0,2,1,0,0]` |
 
 If your method merges at other blocks, compare at equal `kept_token_ratio` or equal GFLOPs, not at equal `keep_ratio`.
@@ -118,7 +118,7 @@ measured yet.
 | --- | --- |
 | `run_id` | Checkpoint folder, plus `@<tag>` and `@keep<ratio>` for variants of one checkpoint |
 | `model`, `method` | Label for tables; `token_reduction.method` |
-| `dataset`, `label_pct`, `seed` | `burn_scar` or `sa_crop`; 10 or 100; seed of the training split |
+| `dataset`, `label_pct`, `seed` | `burn_scar` or `sa_crop`; 1, 10, 25 or 100; seed of the training split |
 | `keep_ratio`, `reduce_blocks`, `adapter`, `token_reduction` | Setting used in this evaluation; the last one is the full config block |
 | `reused` | `y` = checkpoint from an earlier study, `n` = trained in this experiment |
 | `arch_key` | Links the row to its timing in `bench.json` |
@@ -130,7 +130,7 @@ measured yet.
 | --- | --- |
 | `score` | Main score: burn IoU (burn scars) or mIoU over 5 classes (SA-crop) |
 | `miou`, `crop_miou`, `pixel_acc` | mIoU over all classes; mIoU over classes 1–4 (SA-crop); pixel accuracy |
-| `iou_c0` … `iou_c4` | IoU per class; also `precision_c*`, `recall_c*`, `f1_c*` |
+| `iou_c0` … `iou_c4` | IoU per class; also `precision_c*`, `recall_c*`, `f1_c*`. Burn scars: 0 = not burned, 1 = burned. SA-crop: 0 = background and rare crops, 1 = wheat, 2 = small grain grazing, 3 = lucerne/medics, 4 = planted pastures |
 | `boundary_iou` | IoU of the 3-pixel bands inside the class edges of ground truth and prediction: burn class, or mean of the 5 classes. Per class in `boundary_iou_c*` |
 | `per_image_iou` | Mean over images: burn IoU, or mIoU over the classes present in the image |
 | `iou_small`, `iou_medium`, `iou_large` | Burn scars only: IoU by size of the true scar, < 1,000 px, 1,000–10,000 px, > 10,000 px |

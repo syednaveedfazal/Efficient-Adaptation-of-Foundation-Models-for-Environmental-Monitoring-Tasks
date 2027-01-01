@@ -1,0 +1,107 @@
+{
+ "chosen": "A",
+ "reason": "fastest configuration within 1.0 pt of unmerged 24L on both datasets",
+ "tolerance": 0.01,
+ "configs": {
+  "A": {
+   "mode": "token",
+   "blocks": "8 12 16 20",
+   "burn_scar": {
+    "val": 0.644369,
+    "ref_val": 0.636605,
+    "diff": 0.007763999999999993,
+    "ms": 8.7002,
+    "ref_ms": 11.5325,
+    "relative_time": 0.7544071103403425,
+    "within_1pt": true
+   },
+   "sa_crop": {
+    "val": 0.348997,
+    "ref_val": 0.355042,
+    "diff": -0.006045000000000023,
+    "ms": 2.2266,
+    "ref_ms": 2.7612,
+    "relative_time": 0.8063885267275097,
+    "within_1pt": true
+   },
+   "mean_relative_time": 0.7803978185339261,
+   "mean_val": 0.496683,
+   "qualifies": true
+  },
+  "B": {
+   "mode": "token",
+   "blocks": "4 8 12 16 20",
+   "burn_scar": {
+    "val": 0.626493,
+    "ref_val": 0.636605,
+    "diff": -0.01011200000000001,
+    "ms": 7.9773,
+    "ref_ms": 11.5325,
+    "relative_time": 0.6917233904183827,
+    "within_1pt": false
+   },
+   "sa_crop": {
+    "val": 0.345961,
+    "ref_val": 0.355042,
+    "diff": -0.009081000000000006,
+    "ms": 2.0902,
+    "ref_ms": 2.7612,
+    "relative_time": 0.7569897146168332,
+    "within_1pt": true
+   },
+   "mean_relative_time": 0.7243565525176079,
+   "mean_val": 0.48622699999999996,
+   "qualifies": false
+  },
+  "C": {
+   "mode": "window",
+   "blocks": "8 12 16 20",
+   "burn_scar": {
+    "val": 0.63348,
+    "ref_val": 0.636605,
+    "diff": -0.0031249999999999334,
+    "ms": 8.4129,
+    "ref_ms": 11.5325,
+    "relative_time": 0.729494905701279,
+    "within_1pt": true
+   },
+   "sa_crop": {
+    "val": 0.341201,
+    "ref_val": 0.355042,
+    "diff": -0.013841000000000048,
+    "ms": 2.1463,
+    "ref_ms": 2.7612,
+    "relative_time": 0.777306967984934,
+    "within_1pt": false
+   },
+   "mean_relative_time": 0.7534009368431065,
+   "mean_val": 0.4873405,
+   "qualifies": false
+  },
+  "D": {
+   "mode": "window",
+   "blocks": "4 8 12 16 20",
+   "burn_scar": {
+    "val": 0.626912,
+    "ref_val": 0.636605,
+    "diff": -0.009692999999999952,
+    "ms": 7.6347,
+    "ref_ms": 11.5325,
+    "relative_time": 0.6620160416215044,
+    "within_1pt": true
+   },
+   "sa_crop": {
+    "val": 0.339249,
+    "ref_val": 0.355042,
+    "diff": -0.015793,
+    "ms": 1.9917,
+    "ref_ms": 2.7612,
+    "relative_time": 0.7213168187744459,
+    "within_1pt": false
+   },
+   "mean_relative_time": 0.6916664301979751,
+   "mean_val": 0.4830805,
+   "qualifies": false
+  }
+ }
+}
