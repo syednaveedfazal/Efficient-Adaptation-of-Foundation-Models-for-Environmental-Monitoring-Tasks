@@ -1,0 +1,89 @@
+{
+ "run_id": "e1_burn_random_A_seed_456_split_010pct@keep0.75",
+ "config": "configs/exp1_sata/burn_random_A.yaml",
+ "overrides": [],
+ "ckpt": "results/exp1_sata/checkpoints/e1_burn_random_A_seed_456_split_010pct/epoch=79-val/burn_iou_pooled=0.6909.ckpt",
+ "token_reduction": {
+  "method": "sata_merge",
+  "mode": "token",
+  "scorer": "random",
+  "keep_ratio": 0.75,
+  "blocks": [
+   8,
+   12,
+   16,
+   20
+  ]
+ },
+ "confusion_matrix_note": "rows = ground truth, columns = prediction, pixel counts",
+ "val": {
+  "metrics": {
+   "iou_c0": 0.9649284344663742,
+   "precision_c0": 0.9783707411392375,
+   "recall_c0": 0.9859610382127656,
+   "f1_c0": 0.982151224991993,
+   "boundary_iou_c0": 0.13809665791858677,
+   "iou_c1": 0.6882068821767771,
+   "precision_c1": 0.8492674097152885,
+   "recall_c1": 0.7839657002925263,
+   "f1_c1": 0.8153110728815438,
+   "boundary_iou_c1": 0.1365603274838185,
+   "miou": 0.8265676583215756,
+   "pixel_acc": 0.9674483212557706,
+   "score": 0.6882068821767771,
+   "boundary_iou": 0.1365603274838185,
+   "per_image_iou": 0.6712320046697743,
+   "iou_small": 0.030722274205765718,
+   "n_scars_small": 30,
+   "iou_medium": 0.670252252025036,
+   "n_scars_medium": 65,
+   "iou_large": 0.7185208013553416,
+   "n_scars_large": 68
+  },
+  "confusion_matrix": [
+   [
+    30990401,
+    441268
+   ],
+   [
+    685118,
+    2486221
+   ]
+  ]
+ },
+ "test": {
+  "metrics": {
+   "iou_c0": 0.9765802095181114,
+   "precision_c0": 0.991844495110349,
+   "recall_c0": 0.9844856224939935,
+   "f1_c0": 0.9881513584072572,
+   "boundary_iou_c0": 0.14148304496753603,
+   "iou_c1": 0.797792157525472,
+   "precision_c1": 0.8572247795427634,
+   "recall_c1": 0.9200443473338005,
+   "f1_c1": 0.8875243494482409,
+   "boundary_iou_c1": 0.13818985014375262,
+   "miou": 0.8871861835217917,
+   "pixel_acc": 0.9785611701734138,
+   "score": 0.797792157525472,
+   "boundary_iou": 0.13818985014375262,
+   "per_image_iou": 0.7004988261061185,
+   "iou_small": 0.011535944147485546,
+   "n_scars_small": 11,
+   "iou_medium": 0.664849790352914,
+   "n_scars_medium": 73,
+   "iou_large": 0.841577102936844,
+   "n_scars_large": 65
+  },
+  "confusion_matrix": [
+   [
+    30934268,
+    487489
+   ],
+   [
+    254359,
+    2926892
+   ]
+  ]
+ }
+}

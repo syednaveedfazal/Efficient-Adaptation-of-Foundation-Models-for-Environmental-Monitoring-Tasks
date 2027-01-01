@@ -140,7 +140,8 @@ def main():
     # cross-device rename fails with OSError: [Errno 18]. CSVLogger writes its
     # metrics.csv directly to save_dir (NFS) — no cross-device move. We still
     # need *a* logger because the LearningRateMonitor callback requires one.
-    logger = CSVLogger(save_dir="results/logs", name=run_name)
+    # trainer.log_dir / trainer.metrics_dir (optional) redirect outputs to a study's own folder.
+    logger = CSVLogger(save_dir=cfg["trainer"].get("log_dir", "results/logs"), name=run_name)
     if cfg.get("use_wandb", False):
         logger = WandbLogger(
             project = cfg.get("wandb_project", "burn-scar"),
@@ -196,7 +197,7 @@ def main():
         )
 
     if val_results:
-        metrics_dir = Path("results/metrics")
+        metrics_dir = Path(cfg["trainer"].get("metrics_dir", "results/metrics"))
         metrics_dir.mkdir(parents=True, exist_ok=True)
 
         res = val_results[0]

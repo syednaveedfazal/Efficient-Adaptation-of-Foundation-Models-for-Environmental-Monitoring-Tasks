@@ -1,0 +1,18 @@
+sacrop_sata_A 010 42 24L + SATA-Merge A
+sacrop_sata_A 010 123 24L + SATA-Merge A
+sacrop_sata_A 010 456 24L + SATA-Merge A
+burn_random_A 010 42 Random control A
+burn_random_A 010 123 Random control A
+burn_random_A 010 456 Random control A
+sacrop_random_A 010 42 Random control A
+sacrop_random_A 010 123 Random control A
+sacrop_random_A 010 456 Random control A
+sacrop_sata_A 100 42 24L + SATA-Merge A
+sacrop_sata_A 100 123 24L + SATA-Merge A
+sacrop_sata_A 100 456 24L + SATA-Merge A
+burn_noadapter_A 010 42 SATA-Merge A, no adapter
+burn_noadapter_A 010 123 SATA-Merge A, no adapter
+burn_noadapter_A 010 456 SATA-Merge A, no adapter
+sacrop_noadapter_A 010 42 SATA-Merge A, no adapter
+sacrop_noadapter_A 010 123 SATA-Merge A, no adapter
+sacrop_noadapter_A 010 456 SATA-Merge A, no adapter

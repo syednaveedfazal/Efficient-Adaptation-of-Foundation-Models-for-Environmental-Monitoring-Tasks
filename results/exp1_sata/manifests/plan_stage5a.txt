@@ -1,0 +1,7 @@
+burn_sata_B 010 42 24L + SATA-Merge B
+burn_sata_C 010 42 24L + SATA-Merge C
+burn_sata_D 010 42 24L + SATA-Merge D
+sacrop_sata_A 010 42 24L + SATA-Merge A
+sacrop_sata_B 010 42 24L + SATA-Merge B
+sacrop_sata_C 010 42 24L + SATA-Merge C
+sacrop_sata_D 010 42 24L + SATA-Merge D

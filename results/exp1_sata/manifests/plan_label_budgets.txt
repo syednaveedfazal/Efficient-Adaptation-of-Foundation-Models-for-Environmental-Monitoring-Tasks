@@ -1,0 +1,6 @@
+sacrop_sata_A 001 42 24L + SATA-Merge A
+sacrop_sata_A 001 123 24L + SATA-Merge A
+sacrop_sata_A 001 456 24L + SATA-Merge A
+sacrop_sata_A 025 42 24L + SATA-Merge A
+sacrop_sata_A 025 123 24L + SATA-Merge A
+sacrop_sata_A 025 456 24L + SATA-Merge A

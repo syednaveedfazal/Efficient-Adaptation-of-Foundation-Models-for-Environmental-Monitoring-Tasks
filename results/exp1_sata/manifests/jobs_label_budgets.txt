@@ -1,0 +1,8 @@
+321317 evaluate reused burn at 1% and 25%
+321318 evaluate reused sacrop at 1% and 25%
+321319 e1_sacrop_sata_A_seed_42_split_001pct
+321320 e1_sacrop_sata_A_seed_123_split_001pct
+321321 e1_sacrop_sata_A_seed_456_split_001pct
+321322 e1_sacrop_sata_A_seed_42_split_025pct
+321323 e1_sacrop_sata_A_seed_123_split_025pct
+321324 e1_sacrop_sata_A_seed_456_split_025pct
