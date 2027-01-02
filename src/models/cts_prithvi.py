@@ -107,16 +107,28 @@ class PrithviFCNCTSSegmentor(nn.Module):
         random_policy: bool = False,
         freeze_policy: bool = True,
         randomized: bool = False,
+        img_size: int = 512,
     ):
         super().__init__()
 
-        if not (0 <= num_shared_superpatches <= 256):
-            raise ValueError(f"num_shared_superpatches must be in [0, 256], got {num_shared_superpatches}")
+        self.img_size = int(img_size)
+        if self.img_size % 32 != 0:
+            raise ValueError(f"img_size must be divisible by 32 (2x2 of 16x16 patches), got {self.img_size}")
+        self.grid_size = self.img_size // 16              # 32 for 512, 16 for 256
+        self.sp_grid = self.grid_size // 2                # 16 for 512,  8 for 256
+        self.num_patches = self.grid_size * self.grid_size          # 1024 for 512, 256 for 256
+        self.num_superpatches = self.sp_grid * self.sp_grid         # 256 for 512,   64 for 256
+
+        if not (0 <= num_shared_superpatches <= self.num_superpatches):
+            raise ValueError(
+                f"num_shared_superpatches must be in [0, {self.num_superpatches}] "
+                f"for img_size={self.img_size}, got {num_shared_superpatches}"
+            )
         if unshare_mode not in ("bilinear", "repeat"):
             raise ValueError(f"unshare_mode must be 'bilinear' or 'repeat', got {unshare_mode}")
 
         self.num_shared_superpatches = int(num_shared_superpatches)
-        self.num_spatial_tokens = 1024 - 3 * self.num_shared_superpatches
+        self.num_spatial_tokens = self.num_patches - 3 * self.num_shared_superpatches
         self.unshare_mode = unshare_mode
         self.random_policy = bool(random_policy)
         self.freeze_policy = bool(freeze_policy)
@@ -126,7 +138,7 @@ class PrithviFCNCTSSegmentor(nn.Module):
         PrithviMAE = prithvi_mod.PrithviMAE
 
         full_model = PrithviMAE(
-            img_size=512,
+            img_size=self.img_size,
             num_frames=1,
             patch_size=(1, 16, 16),
             in_chans=6,
@@ -194,7 +206,9 @@ class PrithviFCNCTSSegmentor(nn.Module):
                 self.policy_net.eval()
 
         # ── 4. FCN Decoder ────────────────────────────────────────────────
-        self.decoder = PrithviFCNDecoder(in_channels=1024, num_classes=num_classes)
+        self.decoder = PrithviFCNDecoder(
+            in_channels=1024, num_classes=num_classes, output_size=self.img_size
+        )
 
         self._print_param_summary()
 
@@ -247,16 +261,16 @@ class PrithviFCNCTSSegmentor(nn.Module):
         return self
 
     def _get_policy_scores(self, x: torch.Tensor) -> torch.Tensor:
-        """Return (B, 256) single-class superpatch scores."""
+        """Return (B, num_superpatches) single-class superpatch scores."""
         B = x.shape[0]
         if self.random_policy or self.policy_net is None:
-            return torch.rand(B, 256, device=x.device, dtype=torch.float32)
+            return torch.rand(B, self.num_superpatches, device=x.device, dtype=torch.float32)
         if self.freeze_policy:
             with torch.no_grad():
                 logits = self.policy_net(x)
         else:
             logits = self.policy_net(x)
-        return torch.softmax(logits, dim=1)[:, 1].flatten(1)  # (B, 256)
+        return torch.softmax(logits, dim=1)[:, 1].flatten(1)  # (B, num_superpatches)
 
     def _token_share(
         self,
@@ -269,46 +283,49 @@ class PrithviFCNCTSSegmentor(nn.Module):
         Returns:
             tokens: (B, M + 1, D) sequence with [CLS] prepended.
             shared_idx: (B, S) superpatch indices chosen to share a token.
-            unshared_idx: (B, 256 - S) superpatch indices kept at fine resolution.
+            unshared_idx: (B, num_superpatches - S) superpatch indices kept at fine resolution.
         """
         B = x.shape[0]
         S = self.num_shared_superpatches
-        pos_embed = self.encoder.pos_embed  # (1, 1025, D)
+        G = self.sp_grid
+        N_sp = self.num_superpatches
+        half_res = self.img_size // 2
+        pos_embed = self.encoder.pos_embed  # (1, num_patches + 1, D)
         D = pos_embed.shape[-1]
 
         pos_fine_sp = (
             pos_embed[:, 1:, :]
-            .reshape(1, 16, 2, 16, 2, D)
+            .reshape(1, G, 2, G, 2, D)
             .permute(0, 1, 3, 2, 4, 5)
-            .reshape(1, 256, 4, D)
+            .reshape(1, N_sp, 4, D)
         )
-        pos_shared_sp = pos_fine_sp.mean(dim=2)  # (1, 256, D)
+        pos_shared_sp = pos_fine_sp.mean(dim=2)  # (1, N_sp, D)
 
         cls_token = (self.encoder.cls_token + pos_embed[:, :1, :]).expand(B, -1, -1)
 
-        if S == 256:
-            x_down = F.interpolate(x, size=(256, 256), mode="bilinear", align_corners=False)
+        if S == N_sp:
+            x_down = F.interpolate(x, size=(half_res, half_res), mode="bilinear", align_corners=False)
             tok_shared = self.encoder.patch_embed(x_down.unsqueeze(2)) + pos_shared_sp
             tokens = torch.cat([cls_token, tok_shared], dim=1)
-            shared_idx = torch.arange(256, device=x.device).unsqueeze(0).expand(B, -1)
+            shared_idx = torch.arange(N_sp, device=x.device).unsqueeze(0).expand(B, -1)
             unshared_idx = torch.empty((B, 0), device=x.device, dtype=torch.long)
             return tokens, shared_idx, unshared_idx
 
         # Dual-scale patch embedding (CTS Sec. 3.2)
-        tok_fine = self.encoder.patch_embed(x.unsqueeze(2))  # (B, 1024, D)
+        tok_fine = self.encoder.patch_embed(x.unsqueeze(2))  # (B, num_patches, D)
         tok_fine_sp = (
-            tok_fine.reshape(B, 16, 2, 16, 2, D)
+            tok_fine.reshape(B, G, 2, G, 2, D)
             .permute(0, 1, 3, 2, 4, 5)
-            .reshape(B, 256, 4, D)
+            .reshape(B, N_sp, 4, D)
             + pos_fine_sp
         )
 
-        x_down = F.interpolate(x, size=(256, 256), mode="bilinear", align_corners=False)
-        tok_shared_sp = self.encoder.patch_embed(x_down.unsqueeze(2)) + pos_shared_sp  # (B, 256, D)
+        x_down = F.interpolate(x, size=(half_res, half_res), mode="bilinear", align_corners=False)
+        tok_shared_sp = self.encoder.patch_embed(x_down.unsqueeze(2)) + pos_shared_sp  # (B, N_sp, D)
 
-        order = torch.argsort(scores, dim=1, descending=True)  # (B, 256)
+        order = torch.argsort(scores, dim=1, descending=True)  # (B, N_sp)
         shared_idx = order[:, :S]                              # (B, S)
-        unshared_idx = order[:, S:]                            # (B, 256 - S)
+        unshared_idx = order[:, S:]                            # (B, N_sp - S)
 
         shared_tok = torch.gather(
             tok_shared_sp, 1, shared_idx.unsqueeze(-1).expand(-1, -1, D)
@@ -316,7 +333,7 @@ class PrithviFCNCTSSegmentor(nn.Module):
 
         unshared_tok = torch.gather(
             tok_fine_sp, 1, unshared_idx.unsqueeze(-1).unsqueeze(-1).expand(-1, -1, 4, D)
-        ).reshape(B, 4 * (256 - S), D)
+        ).reshape(B, 4 * (N_sp - S), D)
 
         tokens = torch.cat([cls_token, shared_tok, unshared_tok], dim=1)  # (B, M + 1, D)
         return tokens, shared_idx, unshared_idx
@@ -328,24 +345,27 @@ class PrithviFCNCTSSegmentor(nn.Module):
         unshared_idx: torch.Tensor,
     ) -> torch.Tensor:
         """
-        Vectorized CTS token unsharing t_u(L', P) -> spatial feature map (B, D, 32, 32).
+        Vectorized CTS token unsharing t_u(L', P) -> spatial feature map (B, D, grid_size, grid_size).
         """
         B = tokens.shape[0]
         D = tokens.shape[-1]
         S = self.num_shared_superpatches
+        G = self.sp_grid
+        N_sp = self.num_superpatches
+        grid_sz = self.grid_size
         y = tokens[:, 1:, :]  # drop [CLS] -> (B, M, D)
 
-        if S == 256:
-            coarse_2d = y.transpose(1, 2).reshape(B, D, 16, 16)
+        if S == N_sp:
+            coarse_2d = y.transpose(1, 2).reshape(B, D, G, G)
             if self.unshare_mode == "bilinear":
-                return F.interpolate(coarse_2d, size=(32, 32), mode="bilinear", align_corners=False)
-            return F.interpolate(coarse_2d, size=(32, 32), mode="nearest")
+                return F.interpolate(coarse_2d, size=(grid_sz, grid_sz), mode="bilinear", align_corners=False)
+            return F.interpolate(coarse_2d, size=(grid_sz, grid_sz), mode="nearest")
 
         out_shared = y[:, :S, :]                                # (B, S, D)
-        out_unshared = y[:, S:, :].reshape(B, 256 - S, 4, D)    # (B, 256 - S, 4, D)
+        out_unshared = y[:, S:, :].reshape(B, N_sp - S, 4, D)   # (B, N_sp - S, 4, D)
 
         if self.unshare_mode == "repeat":
-            grid = torch.zeros((B, 256, 4, D), device=y.device, dtype=y.dtype)
+            grid = torch.zeros((B, N_sp, 4, D), device=y.device, dtype=y.dtype)
             grid = grid.scatter(
                 1,
                 shared_idx.unsqueeze(-1).unsqueeze(-1).expand(-1, -1, 4, D),
@@ -358,20 +378,20 @@ class PrithviFCNCTSSegmentor(nn.Module):
             )
         else:
             # Zero-bleed grid-level bilinear upsampling:
-            # Fill all 256 coarse 16x16 slots (shared tokens + 2x2 mean of unshared fine tokens)
+            # Fill all N_sp coarse GxG slots (shared tokens + 2x2 mean of unshared fine tokens)
             # so boundary-adjacent shared tokens never interpolate against zeros, then overwrite
             # the unshared 2x2 slots with their exact fine tokens.
-            coarse = torch.zeros((B, 256, D), device=y.device, dtype=y.dtype)
+            coarse = torch.zeros((B, N_sp, D), device=y.device, dtype=y.dtype)
             coarse = coarse.scatter(1, shared_idx.unsqueeze(-1).expand(-1, -1, D), out_shared)
             coarse = coarse.scatter(
                 1, unshared_idx.unsqueeze(-1).expand(-1, -1, D), out_unshared.mean(dim=2)
             )
-            coarse_2d = coarse.transpose(1, 2).reshape(B, D, 16, 16)
-            up_2d = F.interpolate(coarse_2d, size=(32, 32), mode="bilinear", align_corners=False)
+            coarse_2d = coarse.transpose(1, 2).reshape(B, D, G, G)
+            up_2d = F.interpolate(coarse_2d, size=(grid_sz, grid_sz), mode="bilinear", align_corners=False)
             grid = (
-                up_2d.reshape(B, D, 16, 2, 16, 2)
+                up_2d.reshape(B, D, G, 2, G, 2)
                 .permute(0, 2, 4, 3, 5, 1)
-                .reshape(B, 256, 4, D)
+                .reshape(B, N_sp, 4, D)
             )
             grid = grid.scatter(
                 1,
@@ -380,9 +400,9 @@ class PrithviFCNCTSSegmentor(nn.Module):
             )
 
         spatial_feat = (
-            grid.reshape(B, 16, 16, 2, 2, D)
+            grid.reshape(B, G, G, 2, 2, D)
             .permute(0, 5, 1, 3, 2, 4)
-            .reshape(B, D, 32, 32)
+            .reshape(B, D, grid_sz, grid_sz)
         )
         return spatial_feat
 

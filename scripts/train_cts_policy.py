@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.datasets.burn_scar import BurnScarDataset
+from src.datasets.sa_crop import SACropDataset
 from src.models.cts_prithvi import CTSPolicyNet, compute_superpatch_targets
 
 
@@ -135,10 +136,27 @@ def evaluate_policy(
 
 def main():
     parser = argparse.ArgumentParser(description="Train Stage-1 CTS PolicyNet (EfficientNet-Lite0)")
-    parser.add_argument("--raw_dir", default="data/raw/hls_burn_scars")
-    parser.add_argument("--stats_path", default="data/processed/stats.json")
+    parser.add_argument("--dataset", choices=["burn_scar", "sa_crop"], default="burn_scar")
+    parser.add_argument("--raw_dir", default=None)
+    parser.add_argument("--stats_path", default=None)
     parser.add_argument("--split_json", default=None, help="Label-budget split JSON (e.g. data/splits/seed_42/split_010pct.json)")
-    parser.add_argument("--val_json", default="data/splits/val_scenes.json")
+    parser.add_argument("--val_json", default=None)
+    parser.add_argument(
+        "--class_remap",
+        default=None,
+        help="Optional comma-separated class remap LUT for sa_crop (e.g. 0,3,4,0,0,0,2,1,0,0)",
+    )
+    parser.add_argument(
+        "--s_values",
+        default=None,
+        help="Comma-separated S values to evaluate (default: 103,156,192,224 for burn_scar; 26,39,48,56 for sa_crop)",
+    )
+    parser.add_argument(
+        "--select_s",
+        type=int,
+        default=None,
+        help="S value used to select best checkpoint (default: 156 for burn_scar, 48 for sa_crop)",
+    )
     parser.add_argument("--arch", default="efficientnet_lite0")
     parser.add_argument("--pretrained", action="store_true", default=True)
     parser.add_argument("--no_pretrained", action="store_false", dest="pretrained")
@@ -155,18 +173,49 @@ def main():
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    if args.dataset == "burn_scar":
+        raw_dir = args.raw_dir or "data/raw/hls_burn_scars"
+        stats_path = args.stats_path or "data/processed/stats.json"
+        val_json = args.val_json or "data/splits/val_scenes.json"
+        s_values = tuple(int(x) for x in args.s_values.split(",")) if args.s_values else (103, 156, 192, 224)
+        select_s = args.select_s if args.select_s is not None else 156
+        class_remap = None
+    else:
+        raw_dir = args.raw_dir or "data/raw/m-SA-crop-type"
+        stats_path = args.stats_path or "data/processed/sa_crop_stats.json"
+        val_json = args.val_json or "data/splits/sa_crop/val_scenes.json"
+        s_values = tuple(int(x) for x in args.s_values.split(",")) if args.s_values else (26, 39, 48, 56)
+        select_s = args.select_s if args.select_s is not None else 48
+        class_remap = [int(x) for x in args.class_remap.split(",")] if args.class_remap else None
+
+    if select_s not in s_values:
+        s_values = tuple(sorted(set(s_values) | {select_s}))
+
     train_ids = None
     if args.split_json:
         with open(args.split_json) as f:
             sd = json.load(f)
         train_ids = sd["scenes"]
-        print(f"[PolicyNet] Using split {args.split_json} ({len(train_ids)} scenes, seed={sd.get('seed')})")
+        print(f"[PolicyNet/{args.dataset}] Using split {args.split_json} ({len(train_ids)} scenes, seed={sd.get('seed')})")
+    elif args.dataset == "sa_crop":
+        with open("data/splits/sa_crop/seed_42/split_100pct.json") as f:
+            train_ids = json.load(f)["scenes"]
 
-    with open(args.val_json) as f:
+    with open(val_json) as f:
         val_ids = json.load(f)["scenes"]
 
-    train_ds = BurnScarDataset(args.raw_dir, split="training", stats_path=args.stats_path, scene_ids=train_ids)
-    val_ds = BurnScarDataset(args.raw_dir, split="validation", stats_path=args.stats_path, scene_ids=val_ids)
+    if args.dataset == "burn_scar":
+        train_ds = BurnScarDataset(raw_dir, split="training", stats_path=stats_path, scene_ids=train_ids)
+        val_ds = BurnScarDataset(raw_dir, split="validation", stats_path=stats_path, scene_ids=val_ids)
+    else:
+        train_ds = SACropDataset(
+            raw_dir=raw_dir, scene_ids=train_ids, stats_path=stats_path,
+            class_remap=class_remap, split_label="training",
+        )
+        val_ds = SACropDataset(
+            raw_dir=raw_dir, scene_ids=val_ids, stats_path=stats_path,
+            class_remap=class_remap, split_label="validation",
+        )
 
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.num_workers, pin_memory=True)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers, pin_memory=True)
@@ -205,12 +254,14 @@ def main():
             n_tr += imgs.shape[0]
         scheduler.step()
 
-        val_m = evaluate_policy(model, val_loader, device)
-        p156 = val_m["precision_at_S"]["156"]["overall"]
-        p156_hard = val_m["precision_at_S"]["156"]["bottom25"]
-        p103 = val_m["precision_at_S"]["103"]["overall"]
-        # Rank checkpoints by S=156 overall precision (tie-broken by bottom25 hard-scene precision)
-        score = p156 + 0.01 * p156_hard
+        val_m = evaluate_policy(model, val_loader, device, s_values=s_values)
+        sel_key = str(select_s)
+        p_sel = val_m["precision_at_S"][sel_key]["overall"]
+        p_sel_hard = val_m["precision_at_S"][sel_key]["bottom25"]
+        first_key = str(s_values[0])
+        p_first = val_m["precision_at_S"][first_key]["overall"]
+        # Rank checkpoints by select_s overall precision (tie-broken by bottom25 hard-scene precision)
+        score = p_sel + 0.01 * p_sel_hard
 
         if score > best_score:
             best_score = score
@@ -218,6 +269,8 @@ def main():
             best_metrics = val_m
             torch.save(
                 {
+                    "dataset": args.dataset,
+                    "class_remap": class_remap,
                     "arch": args.arch,
                     "in_chans": 6,
                     "epoch": epoch,
@@ -232,17 +285,21 @@ def main():
         if epoch == 1 or epoch % 10 == 0 or epoch == args.epochs:
             print(
                 f"Epoch {epoch:03d}/{args.epochs} | tr_loss={tr_loss/max(n_tr,1):.4f} | "
-                f"val_loss={val_m['val_loss']:.4f} | P@103={100*p103:.2f}% | "
-                f"P@156={100*p156:.2f}% (hard25={100*p156_hard:.2f}%) | "
+                f"val_loss={val_m['val_loss']:.4f} | P@{first_key}={100*p_first:.2f}% | "
+                f"P@{sel_key}={100*p_sel:.2f}% (hard25={100*p_sel_hard:.2f}%) | "
                 f"b_rec={100*val_m['boundary_recall_05']:.1f}%"
             )
 
     elapsed = time.perf_counter() - t0
     report = {
+        "dataset": args.dataset,
+        "class_remap": class_remap,
+        "s_values": list(s_values),
+        "select_s": select_s,
         "arch": args.arch,
         "pretrained": args.pretrained,
         "split_json": args.split_json,
-        "val_json": args.val_json,
+        "val_json": val_json,
         "seed": args.seed,
         "epochs": args.epochs,
         "batch_size": args.batch_size,

@@ -13,6 +13,7 @@ import csv
 import fcntl
 import hashlib
 import json
+import os
 import re
 from contextlib import contextmanager
 from pathlib import Path
@@ -23,7 +24,7 @@ import yaml
 
 from src.utils.seg_eval import SegEvaluator, inner_band
 
-OUT_DIR = Path("results/exp1_sata")
+OUT_DIR = Path(os.environ.get("KPI_OUT_DIR", "results/exp1_sata"))
 KPI_CSV = OUT_DIR / "kpis.csv"
 BENCH_JSON = OUT_DIR / "bench.json"
 MAX_CLASSES = 5

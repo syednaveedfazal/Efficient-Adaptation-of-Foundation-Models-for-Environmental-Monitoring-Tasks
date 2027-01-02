@@ -1,0 +1,168 @@
+{
+ "archs": {
+  "97262e7a08": {
+   "config": "configs/cts/sa_crop/prithvi_fcn_cts_56_sa5.yaml",
+   "overrides": [],
+   "model": {
+    "name": "prithvi_fcn_cts",
+    "params": {
+     "weights_path": "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt",
+     "policy_ckpt_path": "results/exp2_cts/checkpoints/policy_efficientnet_lite0_sa5_seed_42_split_010pct.pt",
+     "num_shared_superpatches": 48,
+     "num_classes": 5,
+     "adaptation": "lora",
+     "lora_rank": 8,
+     "lora_alpha": 8,
+     "unshare_mode": "bilinear",
+     "policy_arch": "efficientnet_lite0",
+     "policy_pretrained": false,
+     "random_policy": false,
+     "freeze_policy": true,
+     "img_size": 256
+    }
+   },
+   "params_total": 312353511,
+   "params_trainable": 5506821,
+   "model_size_mb_fp16": 589.77,
+   "gflops_total": 72.699,
+   "gflops_encoder": 70.512,
+   "bs_large": 8,
+   "bs1_fp32": {
+    "ms_per_img": 13.2786,
+    "img_per_s": 75.31,
+    "batch_size": 1,
+    "ms_per_batch_repeats": [
+     13.364,
+     13.279,
+     13.181
+    ],
+    "peak_vram_mb": 1215.0
+   },
+   "bs1_bf16": {
+    "ms_per_img": 10.6778,
+    "img_per_s": 93.65,
+    "batch_size": 1,
+    "ms_per_batch_repeats": [
+     10.662,
+     10.678,
+     13.391
+    ],
+    "peak_vram_mb": 1795.0
+   },
+   "merge_overhead_ms_img_bs1": 0.0,
+   "merge_overhead_parts_bs1": {},
+   "bsL_fp32": {
+    "ms_per_img": 5.6262,
+    "img_per_s": 177.74,
+    "batch_size": 8,
+    "ms_per_batch_repeats": [
+     45.009,
+     45.006,
+     45.097
+    ],
+    "peak_vram_mb": 1306.0
+   },
+   "bsL_bf16": {
+    "ms_per_img": 1.7905,
+    "img_per_s": 558.51,
+    "batch_size": 8,
+    "ms_per_batch_repeats": [
+     14.341,
+     14.322,
+     14.324
+    ],
+    "peak_vram_mb": 1836.6
+   },
+   "merge_overhead_ms_img_bsL": 0.0,
+   "merge_overhead_parts_bsL": {},
+   "gpu": "NVIDIA A40",
+   "torch": "2.14.1+cu126",
+   "tf32_matmul": false,
+   "tf32_cudnn": true,
+   "input_px": 256,
+   "date": "2027-01-01T22:40:51"
+  },
+  "c2a2f2bc80": {
+   "config": "configs/cts/burn_cts_56_exp2.yaml",
+   "overrides": [],
+   "model": {
+    "name": "prithvi_fcn_cts",
+    "params": {
+     "weights_path": "models/pretrained/prithvi/Prithvi_EO_V2_300M.pt",
+     "policy_ckpt_path": null,
+     "num_shared_superpatches": 192,
+     "num_classes": 2,
+     "adaptation": "lora",
+     "lora_rank": 8,
+     "lora_alpha": 8,
+     "unshare_mode": "bilinear",
+     "policy_arch": "efficientnet_lite0",
+     "policy_pretrained": false,
+     "random_policy": false,
+     "freeze_policy": true,
+     "img_size": 512
+    }
+   },
+   "params_total": 312352740,
+   "params_trainable": 5506050,
+   "model_size_mb_fp16": 589.77,
+   "gflops_total": 303.78,
+   "gflops_encoder": 295.032,
+   "bs_large": 4,
+   "bs1_fp32": {
+    "ms_per_img": 28.5532,
+    "img_per_s": 35.02,
+    "batch_size": 1,
+    "ms_per_batch_repeats": [
+     28.384,
+     28.553,
+     28.625
+    ],
+    "peak_vram_mb": 1268.5
+   },
+   "bs1_bf16": {
+    "ms_per_img": 10.8255,
+    "img_per_s": 92.37,
+    "batch_size": 1,
+    "ms_per_batch_repeats": [
+     10.848,
+     10.825,
+     10.643
+    ],
+    "peak_vram_mb": 1825.0
+   },
+   "merge_overhead_ms_img_bs1": 0.0,
+   "merge_overhead_parts_bs1": {},
+   "bsL_fp32": {
+    "ms_per_img": 23.4598,
+    "img_per_s": 42.63,
+    "batch_size": 4,
+    "ms_per_batch_repeats": [
+     93.386,
+     93.839,
+     94.13
+    ],
+    "peak_vram_mb": 1424.5
+   },
+   "bsL_bf16": {
+    "ms_per_img": 6.5607,
+    "img_per_s": 152.42,
+    "batch_size": 4,
+    "ms_per_batch_repeats": [
+     26.234,
+     26.243,
+     26.247
+    ],
+    "peak_vram_mb": 1913.7
+   },
+   "merge_overhead_ms_img_bsL": 0.0,
+   "merge_overhead_parts_bsL": {},
+   "gpu": "NVIDIA A40",
+   "torch": "2.14.1+cu126",
+   "tf32_matmul": false,
+   "tf32_cudnn": true,
+   "input_px": 512,
+   "date": "2027-01-02T00:57:58"
+  }
+ }
+}

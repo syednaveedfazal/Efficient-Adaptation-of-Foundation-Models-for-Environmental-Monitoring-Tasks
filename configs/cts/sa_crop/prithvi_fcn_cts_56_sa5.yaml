@@ -1,0 +1,51 @@
+seed: 42
+run_tag: sa_crop5_prithvi_fcn_cts_56
+use_wandb: false
+wandb_project: sa-crop
+
+distill: false
+
+data:
+  name:        sa_crop
+  raw_dir:     data/raw/m-SA-crop-type
+  stats_path:  data/processed/sa_crop_stats.json
+  val_json:    data/splits/sa_crop/val_scenes.json
+  test_json:   data/splits/sa_crop/test_scenes.json
+  class_remap: [0, 3, 4, 0, 0, 0, 2, 1, 0, 0]
+  batch_size:  8
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_cts
+  params:
+    weights_path:            models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    policy_ckpt_path:        results/exp2_cts/checkpoints/policy_efficientnet_lite0_sa5_seed_42_split_010pct.pt
+    num_shared_superpatches: 48
+    num_classes:             5
+    adaptation:              lora
+    lora_rank:               8
+    lora_alpha:              8
+    unshare_mode:            bilinear
+    policy_arch:             efficientnet_lite0
+    policy_pretrained:       false
+    random_policy:           false
+    freeze_policy:           true
+    img_size:                256
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: null
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:      100
+  patience:        30
+  monitor_metric:  val/mean_iou_pooled
+  monitor_mode:    max
+  checkpoint_dir:  results/exp2_cts/checkpoints/
+  precision:       16-mixed
+  slim_checkpoint: true

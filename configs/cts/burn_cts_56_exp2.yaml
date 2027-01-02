@@ -1,0 +1,51 @@
+seed: 42
+run_tag: e2_burn_cts_56
+use_wandb: false
+wandb_project: burn-scar
+
+distill: false
+
+data:
+  raw_dir:     data/raw/hls_burn_scars
+  stats_path:  data/processed/stats.json
+  val_json:    data/splits/val_dev.json
+  test_json:   data/splits/val_test.json
+  batch_size:  4
+  num_workers: 4
+
+model:
+  name: prithvi_fcn_cts
+  params:
+    weights_path:            models/pretrained/prithvi/Prithvi_EO_V2_300M.pt
+    policy_ckpt_path:        null
+    num_shared_superpatches: 192
+    num_classes:             2
+    adaptation:              lora
+    lora_rank:               8
+    lora_alpha:              8
+    unshare_mode:            bilinear
+    policy_arch:             efficientnet_lite0
+    policy_pretrained:       false
+    random_policy:           false
+    freeze_policy:           true
+    img_size:                512
+
+loss:
+  ce_weight:     0.5
+  dice_weight:   0.5
+  class_weights: [1.0, 8.0]
+
+optimizer:
+  lr:           2.0e-4
+  weight_decay: 1.0e-2
+
+trainer:
+  max_epochs:      100
+  patience:        30
+  monitor_metric:  val/burn_iou_pooled
+  monitor_mode:    max
+  checkpoint_dir:  results/exp2_cts/checkpoints/
+  log_dir:         results/exp2_cts/logs
+  metrics_dir:     results/exp2_cts/metrics
+  precision:       16-mixed
+  slim_checkpoint: true

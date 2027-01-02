@@ -168,3 +168,72 @@ def test_registry_and_flop_counter_monotonic():
     assert 430 < gflops[103] < 520
     assert 330 < gflops[156] < 405
     assert 265 < gflops[192] < 325
+
+
+@pytest.mark.parametrize("S", [0, 26, 39, 48, 64])
+def test_sa_crop_256_5cls_shapes_and_tokens(S):
+    model = PrithviFCNCTSSegmentor(
+        weights_path="",
+        num_shared_superpatches=S,
+        num_classes=5,
+        adaptation="lora",
+        lora_rank=8,
+        lora_alpha=8,
+        unshare_mode="bilinear",
+        img_size=256,
+        randomized=True,
+    )
+    model.eval()
+    expected_M = 256 - 3 * S
+    assert model.num_superpatches == 64
+    assert model.num_spatial_tokens == expected_M
+    attn_c, mlp_c = model.get_token_counts()
+    assert len(attn_c) == 24 and all(c == expected_M + 1 for c in attn_c)
+
+    x = torch.randn(2, 6, 256, 256)
+    with torch.no_grad():
+        if S > 0:
+            scores = model._get_policy_scores(x)
+            assert scores.shape == (2, 64)
+            tokens, _, _ = model._token_share(x, scores)
+            assert tokens.shape == (2, expected_M + 1, 1024)
+        logits = model(x)
+    assert logits.shape == (2, 5, 256, 256)
+    assert torch.isfinite(logits).all()
+
+
+def test_sa_crop_256_s0_equivalence_and_zero_bleed():
+    torch.manual_seed(0)
+    ref = PrithviFCNSegmentor(
+        weights_path="", num_classes=5, adaptation="full_ft", img_size=256, randomized=True
+    ).eval()
+    cts = PrithviFCNCTSSegmentor(
+        weights_path="", num_shared_superpatches=0, num_classes=5, adaptation="full_ft", img_size=256, randomized=True
+    ).eval()
+    cts.encoder.load_state_dict(ref.encoder.state_dict())
+    cts.decoder.load_state_dict(ref.decoder.state_dict())
+
+    x = torch.randn(1, 6, 256, 256)
+    with torch.no_grad():
+        assert torch.allclose(ref(x), cts(x), atol=1e-5)
+
+    # Zero-bleed check at 256x256 (8x8 superpatches -> 16x16 grid)
+    m48 = PrithviFCNCTSSegmentor(
+        weights_path="", num_shared_superpatches=48, num_classes=5, adaptation="lora",
+        img_size=256, unshare_mode="bilinear", freeze_policy=True, randomized=True
+    )
+    m48.train()
+    assert not m48.policy_net.training
+    const_tokens = torch.ones(2, 112 + 1, 1024) * 2.25
+    order = torch.argsort(torch.rand(2, 64), dim=1, descending=True)
+    spat = m48._token_unshare(const_tokens, order[:, :48], order[:, 48:])
+    assert spat.shape == (2, 1024, 16, 16)
+    assert torch.allclose(spat, torch.full_like(spat, 2.25), atol=1e-5)
+
+    # Superpatch target check on 256x256 mask
+    mask = torch.zeros(2, 256, 256, dtype=torch.long)
+    mask[0, 0:16, 0:32] = 2  # boundary in superpatch (0, 0)
+    t = compute_superpatch_targets(mask)
+    assert t.shape == (2, 8, 8)
+    assert t[0, 0, 0].item() == 0 and t[0, 0, 1].item() == 1
+
